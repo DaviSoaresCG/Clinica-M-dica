@@ -174,7 +174,7 @@ class Aula4ApplicationTests {
         // Pode listar consultas e médicos
         mockMvc.perform(get("/consultas/list"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("Nova Consulta"))));
+                .andExpect(content().string(not(containsString("Registrar Consulta"))));
         mockMvc.perform(get("/medicos/list"))
                 .andExpect(status().isOk());
 
@@ -202,10 +202,10 @@ class Aula4ApplicationTests {
     @Test
     @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testPermissoesSecretaria() throws Exception {
-        // Pode listar, agendar, editar consultas e gerenciar pacientes (exceto remover)
+        // Pode listar, registrar e editar consultas e gerenciar pacientes (exceto remover)
         mockMvc.perform(get("/consultas/list"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Nova Consulta")));
+                .andExpect(content().string(containsString("Registrar Consulta")));
         mockMvc.perform(get("/consultas/form"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/consultas/edit/1"))
@@ -233,10 +233,10 @@ class Aula4ApplicationTests {
     @Test
     @WithMockUser(username = "medico", roles = "MEDICO")
     void testPermissoesMedico() throws Exception {
-        // Pode listar/agendar consultas e ver históricos
+        // Pode listar consultas, cadastrar disponibilidade na agenda e ver históricos
         mockMvc.perform(get("/consultas/list"))
                 .andExpect(status().isOk());
-        mockMvc.perform(get("/consultas/form"))
+        mockMvc.perform(get("/agendas/form"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/pacientes/historico/3"))
                 .andExpect(status().isOk());
@@ -245,7 +245,9 @@ class Aula4ApplicationTests {
         mockMvc.perform(get("/medicos/historico/1"))
                 .andExpect(status().isOk());
 
-        // NÃO pode editar/remover consultas nem listar/gerenciar pacientes ou cadastrar médicos
+        // NÃO pode registrar/editar/remover consultas (operação da clínica) nem gerenciar pacientes ou cadastrar médicos
+        mockMvc.perform(get("/consultas/form"))
+                .andExpect(status().isForbidden());
         mockMvc.perform(get("/consultas/edit/1"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/consultas/remove/1"))
@@ -551,14 +553,63 @@ class Aula4ApplicationTests {
     @Test
     @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testConsultaSaveInvalido() throws Exception {
+        // Sem selecionar agendamento pendente ou com valor negativo -> retorna formulário com erro
         mockMvc.perform(post("/consultas/save")
                         .with(csrf())
                         .param("value", "-50.00")
                         .param("observation", "Teste"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("consulta/form"))
-                .andExpect(model().hasErrors())
-                .andExpect(model().attributeHasFieldErrors("consulta", "date", "value", "medico", "paciente"));
+                .andExpect(model().attributeExists("erro"));
+    }
+
+    @Test
+    void testRegistrarConsultaViaConsultasFormExigeAgendamentoPendente() throws Exception {
+        // Cria disponibilidade e agendamento pendente
+        mockMvc.perform(post("/agendas/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("medicoId", "2")
+                        .param("data", "2026-12-23")
+                        .param("horario", "16:00"))
+                .andExpect(status().is3xxRedirection());
+
+        Agenda agenda = agendaRepository.findAllByOrderByDataAscHorarioAsc().stream()
+                .filter(a -> a.getData().equals(LocalDate.of(2026, 12, 23))
+                        && a.getHorario().equals(LocalTime.of(16, 0)))
+                .findFirst()
+                .orElseThrow();
+
+        mockMvc.perform(post("/agendamentos/agendar")
+                        .with(user("paciente").roles("PACIENTE"))
+                        .with(csrf())
+                        .param("agendaId", String.valueOf(agenda.getId())))
+                .andExpect(status().is3xxRedirection());
+
+        Agendamento pendente = agendamentoRepository.findAllByOrderByAgendaDataAscAgendaHorarioAsc().stream()
+                .filter(ag -> ag.getAgenda().getId().equals(agenda.getId()))
+                .findFirst()
+                .orElseThrow();
+
+        // /consultas/form lista o agendamento pendente
+        mockMvc.perform(get("/consultas/form").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("consulta/form"))
+                .andExpect(content().string(containsString("23/12/2026 às 16:00")));
+
+        // POST /consultas/save confirma presença, cria Consulta vinculada e marca Agendamento como REALIZADO
+        mockMvc.perform(post("/consultas/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("agendamentoId", String.valueOf(pendente.getId()))
+                        .param("value", "310.00")
+                        .param("observation", "Registrada via tela de consulta"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/consultas/list"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        assertEquals(StatusAgendamento.REALIZADO,
+                agendamentoRepository.findById(pendente.getId()).orElseThrow().getStatus());
     }
 
     @Test

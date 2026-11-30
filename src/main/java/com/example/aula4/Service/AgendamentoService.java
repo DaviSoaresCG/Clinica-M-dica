@@ -46,6 +46,11 @@ public class AgendamentoService {
     }
 
     @Transactional(readOnly = true)
+    public List<Agendamento> listarAguardandoConfirmacao() {
+        return agendamentoRepository.findByStatusOrderByAgendaDataAscAgendaHorarioAsc(StatusAgendamento.AGENDADO);
+    }
+
+    @Transactional(readOnly = true)
     public List<Agendamento> listarPorPaciente(Long pacienteId) {
         return agendamentoRepository.findByPacienteIdOrderByAgendaDataAscAgendaHorarioAsc(pacienteId);
     }

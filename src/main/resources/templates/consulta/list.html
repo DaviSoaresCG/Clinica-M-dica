@@ -20,8 +20,8 @@
             </h2>
             <p class="text-muted small mb-0">Gerencie todos os agendamentos e atendimentos clínicos</p>
         </div>
-        <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'MEDICO')" th:href="@{/consultas/form}" class="btn btn-primary shadow-sm">
-            <i class="bi bi-calendar-plus-fill me-1"></i> Nova Consulta
+        <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')" th:href="@{/consultas/form}" class="btn btn-primary shadow-sm">
+            <i class="bi bi-check2-circle me-1"></i> Registrar Consulta
         </a>
     </div>
 
@@ -45,7 +45,7 @@
                         <td class="ps-3 fw-semibold text-secondary" th:text="${c.id}"></td>
                         <td>
                             <i class="bi bi-calendar-event me-1 text-primary"></i>
-                            <span th:text="${c.date}"></span>
+                            <span th:text="${c.date != null ? #temporals.format(c.date, 'dd/MM/yyyy HH:mm') : '-'}"></span>
                         </td>
                         <td class="fw-bold text-success">
                             <span th:text="${c.value != null ? 'R$ ' + c.value : 'R$ 0.00'}"></span>

@@ -10,6 +10,8 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
 
     List<Agendamento> findAllByOrderByAgendaDataAscAgendaHorarioAsc();
 
+    List<Agendamento> findByStatusOrderByAgendaDataAscAgendaHorarioAsc(StatusAgendamento status);
+
     List<Agendamento> findByPacienteIdOrderByAgendaDataAscAgendaHorarioAsc(Long pacienteId);
 
     List<Agendamento> findByAgendaMedicoIdOrderByAgendaDataAscAgendaHorarioAsc(Long medicoId);

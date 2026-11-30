@@ -39,9 +39,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/medicos/historico/**").hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
                         .requestMatchers(
                                 "/consultas/form",
-                                "/consultas/save"
-                        ).hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
-                        .requestMatchers(
+                                "/consultas/save",
                                 "/consultas/edit/**",
                                 "/consultas/update",
                                 "/consultas/remove/**"

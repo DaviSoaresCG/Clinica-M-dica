@@ -51,13 +51,13 @@
                         </a>
                         <ul class="dropdown-menu shadow-sm">
                             <li><a class="dropdown-item" th:href="@{/consultas/list}"><i class="bi bi-calendar-check me-2 text-primary"></i>Lista de Consultas</a></li>
-                            <li sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'MEDICO')"><a class="dropdown-item" th:href="@{/consultas/form}"><i class="bi bi-calendar-plus me-2 text-success"></i>Nova Consulta</a></li>
+                            <li sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"><a class="dropdown-item" th:href="@{/consultas/form}"><i class="bi bi-check2-circle me-2 text-success"></i>Registrar Consulta</a></li>
                         </ul>
                     </li>
                 </ul>
                 <div class="d-flex align-items-center gap-2">
-                    <a class="btn btn-outline-light btn-sm fw-semibold" sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'MEDICO')" th:href="@{/consultas/form}">
-                        <i class="bi bi-plus-circle me-1"></i> Nova Consulta
+                    <a class="btn btn-outline-light btn-sm fw-semibold" sec:authorize="isAuthenticated()" th:href="@{/agendas/disponiveis}">
+                        <i class="bi bi-clock me-1"></i> Horários Disponíveis
                     </a>
                     <a class="text-white text-decoration-none small me-1" sec:authorize="isAuthenticated()" th:href="@{/usuario/dados}">
                         Olá, <strong sec:authentication="name">usuário</strong>
