@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}">
+<head th:replace="~{fragments/head :: head(~{::title})}">
+    <title>Meus Dados - Consultório Vida</title>
+</head>
+<body>
+<main class="container my-4 flex-grow-1">
+
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h4 class="card-title mb-0 fs-5 fw-bold">
+                        <i class="bi bi-person-circle me-2"></i>Dados do Usuário Autenticado
+                    </h4>
+                </div>
+                <div class="card-body p-4">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 text-muted">ID</dt>
+                        <dd class="col-sm-8 fw-semibold" th:text="${usuario.id}"></dd>
+
+                        <dt class="col-sm-4 text-muted">Login</dt>
+                        <dd class="col-sm-8 fw-semibold" th:text="${usuario.login}"></dd>
+
+                        <dt class="col-sm-4 text-muted">Status</dt>
+                        <dd class="col-sm-8">
+                            <span class="badge"
+                                  th:classappend="${usuario.ativo} ? 'bg-success' : 'bg-secondary'"
+                                  th:text="${usuario.ativo} ? 'Ativo' : 'Inativo'"></span>
+                        </dd>
+
+                        <dt class="col-sm-4 text-muted">Perfis</dt>
+                        <dd class="col-sm-8">
+                            <span th:each="perfil : ${usuario.perfis}"
+                                  class="badge bg-primary me-1"
+                                  th:text="${perfil.nome}"></span>
+                        </dd>
+
+                        <th:block th:if="${usuario.pessoa != null}">
+                            <dt class="col-sm-4 text-muted">E-mail vinculado</dt>
+                            <dd class="col-sm-8" th:text="${usuario.pessoa.email}"></dd>
+
+                            <dt class="col-sm-4 text-muted">Telefone vinculado</dt>
+                            <dd class="col-sm-8" th:text="${usuario.pessoa.telefone}"></dd>
+                        </th:block>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

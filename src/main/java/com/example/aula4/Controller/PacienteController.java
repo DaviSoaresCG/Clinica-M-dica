@@ -1,7 +1,9 @@
 package com.example.aula4.Controller;
 
 import com.example.aula4.Model.Paciente;
+import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.PacienteRepository;
+import com.example.aula4.Service.UsuarioService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,9 +22,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class PacienteController {
 
     private final PacienteRepository repository;
+    private final UsuarioService usuarioService;
 
-    public PacienteController(PacienteRepository repository) {
+    public PacienteController(PacienteRepository repository, UsuarioService usuarioService) {
         this.repository = repository;
+        this.usuarioService = usuarioService;
     }
 
     @GetMapping("/list")
@@ -34,6 +38,9 @@ public class PacienteController {
 
     @GetMapping("/form")
     public ModelAndView form(@ModelAttribute("paciente") Paciente paciente) {
+        if (paciente.getUsuario() == null) {
+            paciente.setUsuario(new Usuario());
+        }
         ModelAndView mv = new ModelAndView("paciente/form");
         mv.addObject("paciente", paciente);
         return mv;
@@ -43,6 +50,7 @@ public class PacienteController {
     public ModelAndView save(@Valid @ModelAttribute("paciente") Paciente paciente,
                              BindingResult result,
                              RedirectAttributes attributes) {
+        usuarioService.prepararNovoUsuario(paciente, result);
         if (result.hasErrors()) {
             return new ModelAndView("paciente/form");
         }
@@ -56,6 +64,8 @@ public class PacienteController {
     public ModelAndView update(@Valid @ModelAttribute("paciente") Paciente paciente,
                                BindingResult result,
                                RedirectAttributes attributes) {
+        Paciente existente = paciente.getId() != null ? repository.paciente(paciente.getId()) : null;
+        usuarioService.prepararAtualizacaoUsuario(paciente, existente, result);
         if (result.hasErrors()) {
             return new ModelAndView("paciente/form");
         }

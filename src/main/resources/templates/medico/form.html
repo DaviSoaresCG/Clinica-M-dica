@@ -84,6 +84,40 @@
                                 </div>
                                 <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
                             </div>
+
+                            <div class="col-12 mt-4">
+                                <h5 class="h6 text-primary fw-bold border-bottom pb-2 mb-0">
+                                    <i class="bi bi-shield-lock me-1"></i> Credenciais de Acesso
+                                </h5>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="usuarioLogin" class="form-label fw-semibold">
+                                    Login de Acesso <span class="text-danger" th:if="${medico.id == null or medico.usuario != null}">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-person-lock"></i></span>
+                                    <input type="text" class="form-control" id="usuarioLogin" name="usuario.login"
+                                           th:value="${medico.usuario != null ? medico.usuario.login : ''}"
+                                           th:classappend="${#fields.hasErrors('usuario.login')} ? 'is-invalid' : ''"
+                                           placeholder="Ex: dr.roberto" autocomplete="username">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('usuario.login')}" th:errors="*{usuario.login}"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="usuarioPassword" class="form-label fw-semibold">
+                                    Senha <span class="text-danger" th:if="${medico.id == null}">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-key"></i></span>
+                                    <input type="password" class="form-control" id="usuarioPassword" name="usuario.password"
+                                           th:classappend="${#fields.hasErrors('usuario.password')} ? 'is-invalid' : ''"
+                                           placeholder="Mínimo 3 caracteres" autocomplete="new-password">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('usuario.password')}" th:errors="*{usuario.password}"></div>
+                                <div class="form-text" th:if="${medico.id != null}">Deixe em branco para manter a senha atual.</div>
+                            </div>
                         </div>
 
                         <hr class="my-4">

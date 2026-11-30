@@ -1,0 +1,577 @@
+1. Spring Security
+Spring Security é uma estrutura de autenticação e controle de acesso poderosa e altamente personalizável. É o padrão de fato para proteger aplicativos baseados em Spring. Se concentra em fornecer autenticação e autorização para aplicativos Java. Como todos os projetos Spring, o verdadeiro poder do Spring Security é encontrado na facilidade com que pode ser estendido para atender aos requisitos personalizados.
+
+Características:
+
+Suporte abrangente e extensível para autenticação e autorização;
+
+Proteção contra ataques como fixação de sessão, clickjacking, falsificação de solicitação entre sites, etc;
+
+Integração de API de servlet;
+
+Integração opcional com Spring Web MVC;
+
+Entre outros.
+
+Dois conceitos orientam este capítulo:
+
+Conceito	Pergunta respondida
+Autenticação
+
+Quem é o usuário? O Spring Security confere as credenciais informadas, como login e senha.
+
+Autorização
+
+O que esse usuário pode acessar? As regras comparam os perfis (roles) do usuário com cada URL.
+
+O conteúdo está organizado em duas etapas. Na primeira, os usuários e perfis são definidos em memória, o que permite estudar a configuração de acesso e o formulário de login. Na segunda, os mesmos dados passam a ser lidos do banco, por meio das entidades Usuario e Perfil mapeadas com JPA.
+
+Os exemplos usam Spring Boot 4 e Spring Security 7, com as rotas /pessoa/…​ dos capítulos anteriores. A versão do Spring Security é gerenciada pelo Spring Boot; não declare uma versão diferente no pom.xml.
+1.1. Dependência
+Para adicionar o Spring Security em nosso projeto web, você deve inserir no pom.xml a dependência a seguir:
+
+pom.xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-security</artifactId>
+</dependency>
+Após adicionar a dependência, sua aplicação já terá o controle de acesso habilitado, com formulário de login padrão. Ao executar o projeto, uma senha será disponibilizada no console na mensagem Using generated security password; utilize user como usuário.
+
+Essa configuração automática protege todas as URLs. Nas próximas seções, substituiremos o usuário gerado e o formulário padrão por uma configuração própria.
+
+2. Autenticação com usuários em memória
+Nesta etapa, a classe SecurityConfiguration define:
+
+quais URLs são públicas e quais exigem autenticação ou um perfil específico;
+
+a página de login personalizada, o logout e a opção "lembrar de mim";
+
+os usuários e perfis mantidos em memória;
+
+o codificador de senhas.
+
+2.1. Classe de configuração
+SecurityConfiguration.java
+import static org.springframework.security.config.Customizer.withDefaults;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration // classe de configuração
+@EnableWebSecurity // indica que serão definidas configurações personalizadas de segurança
+public class SecurityConfiguration {
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
+                .requestMatchers("/pessoa/form").permitAll()
+                .requestMatchers(HttpMethod.POST, "/pessoa/save").permitAll()
+                .requestMatchers("/pessoa/list").hasRole("ADMIN")
+                .anyRequest().authenticated() // demais requisições exigem usuário autenticado
+            )
+            .formLogin(form -> form
+                .loginPage("/login") // URL da página de login que criaremos
+                .defaultSuccessUrl("/pessoa/form", true)
+                .permitAll() // a página de login é acessível sem autenticação
+            )
+            .httpBasic(withDefaults()) // autenticação básica (usuário e senha no cabeçalho HTTP)
+            .logout(logout -> logout
+                .logoutSuccessUrl("/login?logout")
+                .permitAll()
+            )
+            .rememberMe(withDefaults()); // mantém o usuário autenticado após fechar o navegador
+        return http.build();
+    }
+
+    @Bean
+    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
+        UserDetails user = User.withUsername("user")
+                .password(passwordEncoder.encode("123"))
+                .roles("USER")
+                .build();
+        UserDetails admin = User.withUsername("admin")
+                .password(passwordEncoder.encode("admin"))
+                .roles("ADMIN", "USER")
+                .build();
+        return new InMemoryUserDetailsManager(user, admin);
+    }
+
+    /**
+     * Instancia o codificador BCrypt e deixa seu controle sob responsabilidade do Spring.
+     * Sempre que o Spring Security precisar codificar ou comparar uma senha, utilizará este bean.
+     */
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+}
+2.1.1. Regras de autorização
+As regras de authorizeHttpRequests são avaliadas na ordem em que foram declaradas, e a primeira correspondente é aplicada. Por isso, as regras específicas vêm antes de anyRequest(), que deve ser a última.
+
+Método	Significado
+permitAll()
+
+Acesso liberado, inclusive para usuários não autenticados.
+
+authenticated()
+
+Exige um usuário autenticado, com qualquer perfil.
+
+hasRole("ADMIN")
+
+Exige o perfil ADMIN.
+
+hasAnyRole("ADMIN", "USER")
+
+Exige ao menos um dos perfis informados.
+
+denyAll()
+
+Bloqueia o acesso para todos.
+
+requestMatchers(HttpMethod.POST, "/pessoa/save")
+
+Restringe a regra a um método HTTP; um GET na mesma URL não corresponde a ela.
+
+Um perfil é armazenado como uma authority com o prefixo ROLE_. roles("ADMIN") registra ROLE_ADMIN, e hasRole("ADMIN") verifica ROLE_ADMIN. Portanto, ao usar roles() e hasRole(), informe o nome sem o prefixo.
+
+Quando um usuário não autenticado acessa uma URL protegida, ele é redirecionado ao login. Quando o usuário está autenticado, mas não possui o perfil exigido, a resposta é 403 Forbidden: no exemplo, user consegue entrar, mas não acessa /pessoa/list.
+
+2.1.2. Senhas
+As senhas nunca devem ser armazenadas em texto puro. O BCryptPasswordEncoder gera um hash com salt aleatório: codificar a mesma senha duas vezes produz valores diferentes, e a comparação é feita por matches(), não por equals(). Por isso, ao criar os usuários, usamos passwordEncoder.encode(…​).
+
+O método userDetailsService() recebe o PasswordEncoder como parâmetro, e o Spring injeta o bean definido em passwordEncoder(). Os usuários e senhas acima servem apenas para estudo.
+
+2.1.3. Lembrar de mim e autenticação básica
+rememberMe() cria um cookie que mantém o usuário autenticado após o fechamento do navegador. O recurso é ativado quando o formulário envia o parâmetro remember-me. Nesta configuração, a chave do cookie é gerada a cada inicialização; ao reiniciar a aplicação, os cookies emitidos anteriormente deixam de valer.
+
+httpBasic() permite enviar usuário e senha no cabeçalho Authorization, útil para testar com ferramentas como curl. Ele não altera o formulário de login e pode ser removido quando a aplicação for acessada apenas pelo navegador.
+
+2.2. Página de login personalizada
+Ao definir loginPage("/login"), a aplicação passa a ser responsável pela página. O Spring Security continua processando o POST /login enviado pelo formulário; o controller apenas exibe o template no GET.
+
+LoginController.java
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+
+@Controller
+public class LoginController {
+
+    @GetMapping("/login")
+    public String login() {
+        return "login";
+    }
+}
+Crie o template em src/main/resources/templates/login.html. Você pode criar um design próprio ou utilizar o modelo a seguir.
+
+login.html
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Login</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
+</head>
+<body class="bg-light">
+<main class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-sm-8 col-md-5 col-lg-4">
+
+            <div th:if="${param.error}" class="alert alert-danger">Usuário ou senha inválidos.</div>
+            <div th:if="${param.logout}" class="alert alert-success">Você saiu do sistema.</div>
+
+            <div class="card shadow-sm">
+                <h1 class="card-header h5">Informe usuário e senha</h1>
+                <div class="card-body">
+                    <form th:action="@{/login}" method="post">
+                        <div class="mb-3">
+                            <label for="username" class="form-label">Usuário</label>
+                            <input id="username" name="username" class="form-control"
+                                   required autofocus autocomplete="username">
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Senha</label>
+                            <input id="password" name="password" type="password" class="form-control"
+                                   required autocomplete="current-password">
+                        </div>
+                        <div class="form-check mb-3">
+                            <input id="remember-me" name="remember-me" type="checkbox" class="form-check-input">
+                            <label for="remember-me" class="form-check-label">Lembrar de mim</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Entrar</button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</main>
+</body>
+</html>
+Pontos importantes do template:
+
+os campos devem se chamar username e password, nomes esperados pelo formLogin();
+
+th:action="@{/login}" faz o Thymeleaf incluir automaticamente o campo oculto com o token CSRF. Sem esse token, o Spring Security rejeita o POST. Por isso, use th:action em todos os formulários POST da aplicação, como o de /pessoa/save;
+
+após uma falha, o Spring Security redireciona para /login?error, exibindo o primeiro alerta; após o logout, para /login?logout, exibindo o segundo;
+
+o checkbox remember-me ativa o recurso "lembrar de mim".
+
+2.3. Logout
+O logout é feito por um POST /logout, que também exige o token CSRF. Adicione o formulário abaixo ao menu ou ao rodapé das páginas autenticadas:
+
+Botão de logout
+<form th:action="@{/logout}" method="post">
+    <button type="submit" class="btn btn-outline-secondary">Sair</button>
+</form>
+Um link <a href="/logout"> faria um GET e não encerraria a sessão. O logout invalida a sessão, remove o cookie de "lembrar de mim" e redireciona para /login?logout.
+
+2.4. Integração com o Thymeleaf
+O módulo Thymeleaf Extras Spring Security permite consultar, nos templates, o usuário autenticado e seus perfis. Adicione a dependência ao pom.xml; a versão é gerenciada pelo Spring Boot 4:
+
+pom.xml
+<dependency>
+    <groupId>org.thymeleaf.extras</groupId>
+    <artifactId>thymeleaf-extras-springsecurity6</artifactId>
+</dependency>
+Apesar do sufixo 6 no nome, esse é o módulo compatível com o Spring Security 7 utilizado pelo Spring Boot 4. Em seguida, declare o namespace sec na tag <html> dos templates que usarão os recursos:
+
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+2.4.1. Exibindo o nome do usuário autenticado
+O atributo sec:authentication="name" exibe o login do usuário autenticado:
+
+Trecho do menu
+<span sec:authorize="isAuthenticated()">
+    Olá, <strong sec:authentication="name">usuário</strong>
+</span>
+O texto usuário é substituído pelo login na renderização. sec:authorize="isAuthenticated()" exibe o trecho apenas quando há um usuário autenticado, evitando a mensagem nas páginas públicas. O mesmo valor também está disponível em expressões, como th:text="${#authentication.name}".
+
+2.4.2. Exibindo menus de acordo com o perfil
+Para definir que determinado menu deve ser visível apenas para usuários com o perfil ADMIN, utilize a diretiva sec:authorize:
+
+Trecho do menu
+<nav>
+    <a th:href="@{/pessoa/form}">Cadastrar pessoa</a>
+
+    <a sec:authorize="hasRole('ADMIN')" th:href="@{/pessoa/list}">Listar pessoas</a>
+
+    <a sec:authorize="!isAuthenticated()" th:href="@{/login}">Entrar</a>
+
+    <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post">
+        <button type="submit">Sair</button>
+    </form>
+</nav>
+O elemento só é renderizado quando a expressão é verdadeira. As expressões são as mesmas da SecurityConfiguration:
+
+Expressão	O elemento é exibido quando
+hasRole('ADMIN')
+
+o usuário possui o perfil ADMIN.
+
+hasAnyRole('ADMIN', 'USER')
+
+o usuário possui ao menos um dos perfis.
+
+isAuthenticated()
+
+há um usuário autenticado.
+
+!isAuthenticated()
+
+nenhum usuário está autenticado.
+
+Ocultar um menu não protege a URL: um usuário pode digitar o endereço diretamente no navegador. O controle de acesso continua sendo feito pelas regras da SecurityConfiguration; o sec:authorize apenas adapta a interface ao perfil do usuário.
+3. Usuários e perfis no banco de dados
+Usuários em memória são perdidos a cada reinicialização e exigem alterar o código para cadastrar alguém. Nesta etapa, os usuários e perfis passam a ser armazenados nas tabelas usuario e perfil, e o Spring Security os consulta por meio de um UserDetailsService próprio.
+
+O fluxo da autenticação fica assim:
+
+o formulário envia username e password para POST /login;
+
+o Spring Security chama loadUserByUsername(login) do nosso UserDetailsService;
+
+o serviço busca o Usuario no banco e devolve um UserDetails com o hash da senha e os perfis;
+
+o Spring Security compara a senha informada com o hash usando o PasswordEncoder;
+
+em caso de sucesso, os perfis são usados pelas regras de autorização definidas anteriormente.
+
+As regras de autorização, a página de login e o logout continuam os mesmos. Muda apenas a origem dos usuários.
+
+3.1. Entidades Usuario e Perfil
+Um usuário pode ter vários perfis, e um perfil pode pertencer a vários usuários: uma associação muitos-para-muitos, conforme o capítulo de JPA. A entidade Perfil corresponde ao que o Spring Security chama de role.
+
+Perfil.java
+import java.util.ArrayList;
+import java.util.List;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToMany;
+
+@Entity
+public class Perfil {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 30)
+    private String nome; // ADMIN, USER: sem o prefixo ROLE_
+
+    @ManyToMany(mappedBy = "perfis")
+    private List<Usuario> usuarios = new ArrayList<>();
+
+    public Perfil() {
+    }
+
+    public Perfil(String nome) {
+        this.nome = nome;
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
+
+    public List<Usuario> getUsuarios() { return usuarios; }
+}
+Usuario.java
+import java.util.ArrayList;
+import java.util.List;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+
+@Entity
+public class Usuario {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 50)
+    private String login;
+
+    @Column(nullable = false, length = 100)
+    private String password; // hash BCrypt, nunca a senha em texto puro
+
+    private boolean ativo = true;
+
+    @ManyToMany
+    @JoinTable(name = "usuario_perfil", // opcional: apenas explicita a tabela de associação
+            joinColumns = @JoinColumn(name = "usuario_id"),
+            inverseJoinColumns = @JoinColumn(name = "perfil_id"))
+    private List<Perfil> perfis = new ArrayList<>();
+
+    public Usuario() {
+    }
+
+    public Usuario(String login, String password) {
+        this.login = login;
+        this.password = password;
+    }
+
+    public void adicionarPerfil(Perfil perfil) {
+        perfis.add(perfil);
+        perfil.getUsuarios().add(this);
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getLogin() { return login; }
+    public void setLogin(String login) { this.login = login; }
+
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
+
+    public boolean isAtivo() { return ativo; }
+    public void setAtivo(boolean ativo) { this.ativo = ativo; }
+
+    public List<Perfil> getPerfis() { return perfis; }
+}
+Sem @Table, as tabelas recebem o nome das entidades: usuario e perfil. Usuario é o lado proprietário da associação, e @JoinTable descreve a tabela de associação usuario_perfil, com as chaves dos dois lados.
+
+@JoinTable não é obrigatória. Sem ela, a JPA cria a tabela de associação com nomes padrão: usuario_perfil, com as colunas usuarios_id e perfis_id, formadas pelo nome do atributo do outro lado e pelo nome da chave primária. A anotação foi mantida para tornar visível como a associação é representada no banco. Se removê-la, considere esses nomes padrão ao cadastrar os usuários no banco.
+O método adicionarPerfil() mantém os dois lados da associação bidirecional consistentes. login é único porque identifica o usuário na autenticação. Um hash BCrypt possui 60 caracteres; o tamanho 100 deixa margem para outros algoritmos.
+
+Table 1. Tabelas geradas — elaboração própria
+Tabela	Colunas
+usuario
+
+id, login, password, ativo
+
+perfil
+
+id, nome
+
+usuario_perfil
+
+usuario_id, perfil_id
+
+Outra abordagem comum é fazer Usuario implementar UserDetails e Perfil implementar GrantedAuthority. Neste material, as entidades ficam separadas das interfaces do Spring Security: o serviço converte o Usuario em um UserDetails dentro da transação. Assim, evitamos guardar a entidade JPA na sessão HTTP e acessar a coleção perfis, carregada sob demanda, fora da transação, o que provocaria LazyInitializationException. Se optar pela outra abordagem, lembre-se de que getAuthority() deve devolver o nome com o prefixo, como ROLE_ADMIN, para funcionar com hasRole("ADMIN").
+3.2. Implementando o UserDetailsService
+UserDetailsService possui um único método, loadUserByUsername(), chamado pelo Spring Security durante o login. Nossa implementação busca o usuário no banco e o converte em um UserDetails.
+
+Antes desta classe, implemente o UsuarioRepository, conforme o capítulo de JPA. O serviço depende de um método que busque o usuário pelo login e devolva um Optional<Usuario>, como findByLogin(String login). Se o seu repositório devolver Usuario ou null, adapte a busca no serviço.
+UsuarioDetailsService.java
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class UsuarioDetailsService implements UserDetailsService {
+
+    private final UsuarioRepository repository;
+
+    public UsuarioDetailsService(UsuarioRepository repository) {
+        this.repository = repository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserDetails loadUserByUsername(String login) throws UsernameNotFoundException {
+        Usuario usuario = repository.findByLogin(login) 
+                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado."));
+
+        List<GrantedAuthority> authorities = new ArrayList<>(); 
+        for (Perfil perfil : usuario.getPerfis()) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_" + perfil.getNome()));
+        }
+
+        return User.withUsername(usuario.getLogin()) 
+                .password(usuario.getPassword())
+                .authorities(authorities)
+                .disabled(!usuario.isAtivo())
+                .build();
+    }
+}
+Busca o usuário pelo login digitado no formulário. Se o Optional estiver vazio, orElseThrow() lança UsernameNotFoundException, e o login falha.
+Converte cada Perfil do usuário em uma authority, o tipo de permissão usado pelo Spring Security. O prefixo ROLE_ é acrescentado aqui: o perfil ADMIN, gravado no banco, torna-se ROLE_ADMIN, valor verificado por hasRole("ADMIN").
+Monta o UserDetails com a classe User do Spring Security: login, hash da senha armazenado no banco, permissões e situação da conta. Com disabled(true), um usuário inativo não consegue entrar.
+A classe é um @Service, pois implementa uma regra da aplicação, e não um repositório. @Transactional(readOnly = true) mantém a transação aberta enquanto os perfis são lidos. A senha não é conferida aqui: o serviço apenas devolve o hash, e o Spring Security faz a comparação com o PasswordEncoder.
+
+Quando o login não existe, UsernameNotFoundException é convertida em falha de credenciais. Assim, a página mostra a mesma mensagem para usuário inexistente e para senha incorreta, sem revelar quais logins estão cadastrados.
+
+3.3. Ajustando a classe de configuração
+Remova o bean userDetailsService() em memória. O restante da classe permanece igual:
+
+SecurityConfiguration.java — usuários no banco
+@Configuration
+@EnableWebSecurity
+public class SecurityConfiguration {
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        // mesmas regras da configuração anterior
+    }
+
+    // o bean userDetailsService() em memória foi removido
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+}
+Quando existe um único bean UserDetailsService e um bean PasswordEncoder, o Spring Security os utiliza automaticamente na autenticação por formulário, na autenticação básica e no "lembrar de mim". Não é necessário configurar o AuthenticationManagerBuilder nem injetar o serviço na classe de configuração.
+
+Mantenha apenas um UserDetailsService. Se o bean em memória e o UsuarioDetailsService coexistirem, o Spring Security não sabe qual utilizar e deixa de configurar automaticamente a autenticação.
+Em tutoriais e projetos mais antigos, é comum encontrar o UserDetailsService registrado manualmente na classe de configuração, como no trecho abaixo. Essa forma não é mais necessária: o registro automático já faz o mesmo. Além disso, o trecho cria outro BCryptPasswordEncoder em vez de usar o bean passwordEncoder() e depende de injeção por campo.
+Forma antiga — não é necessária
+@Autowired
+UsuarioDetailsService usuarioDetailsService;
+
+@Autowired
+public void configureUserDetails(final AuthenticationManagerBuilder builder) throws Exception {
+    builder.userDetailsService(usuarioDetailsService).passwordEncoder(new BCryptPasswordEncoder());
+}
+3.4. Cadastrando os usuários iniciais
+Com as tabelas criadas, cadastre no banco os perfis e os usuários que utilizarão a aplicação. Observe as orientações a seguir:
+
+grave os perfis sem o prefixo ROLE_, como ADMIN e USER, pois o UsuarioDetailsService acrescenta o prefixo;
+
+armazene na coluna password o hash da senha, nunca a senha em texto puro. Gere o hash com o mesmo BCryptPasswordEncoder utilizado pela aplicação, por meio de encode(); um hash BCrypt começa com $2a$;
+
+associe cada usuário aos seus perfis na tabela usuario_perfil;
+
+confira se os perfis cadastrados correspondem às regras de autorização definidas na SecurityConfiguration.
+
+3.5. Identificando o usuário autenticado no controller
+Em algumas operações, o controller precisa saber quem está autenticado, por exemplo para exibir os dados do usuário ou registrar quem cadastrou um item. O Spring MVC pode receber essa informação como parâmetro do método:
+
+UsuarioController.java
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+@Controller
+@RequestMapping("/usuario")
+public class UsuarioController {
+
+    private final UsuarioRepository repository;
+
+    public UsuarioController(UsuarioRepository repository) {
+        this.repository = repository;
+    }
+
+    @GetMapping("/dados")
+    public String dados(@AuthenticationPrincipal UserDetails usuarioLogado, Model model) { 
+        Usuario usuario = repository.findByLogin(usuarioLogado.getUsername()) 
+                .orElseThrow();
+        model.addAttribute("usuario", usuario);
+        return "usuario/dados";
+    }
+}
+@AuthenticationPrincipal injeta o UserDetails do usuário autenticado, o mesmo objeto devolvido por loadUserByUsername().
+O UserDetails contém o login e os perfis. Para obter os demais dados, como o id, busque o Usuario no repositório pelo login.
+Outras formas de obter o usuário autenticado:
+
+Forma	Uso
+Parâmetro Authentication authentication
+
+authentication.getName() devolve o login, e authentication.getAuthorities() devolve as permissões, como ROLE_ADMIN.
+
+Parâmetro Principal principal
+
+principal.getName() devolve o login. É a forma mais simples quando basta o login.
+
+SecurityContextHolder.getContext().getAuthentication()
+
+Obtém a autenticação fora de um controller, como em um serviço.
+
+Essas formas também funcionam com os usuários em memória. Como a URL /usuario/dados não está entre as liberadas na SecurityConfiguration, ela é coberta por anyRequest().authenticated(), e o parâmetro sempre recebe um usuário autenticado.

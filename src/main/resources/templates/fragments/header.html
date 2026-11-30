@@ -46,9 +46,9 @@
                     <a class="btn btn-outline-light btn-sm fw-semibold" sec:authorize="isAuthenticated()" th:href="@{/consultas/form}">
                         <i class="bi bi-plus-circle me-1"></i> Nova Consulta
                     </a>
-                    <span class="text-white small me-1" sec:authorize="isAuthenticated()">
+                    <a class="text-white text-decoration-none small me-1" sec:authorize="isAuthenticated()" th:href="@{/usuario/dados}">
                         Olá, <strong sec:authentication="name">usuário</strong>
-                    </span>
+                    </a>
                     <a class="btn btn-outline-light btn-sm fw-semibold" sec:authorize="!isAuthenticated()" th:href="@{/login}">
                         <i class="bi bi-box-arrow-in-right me-1"></i> Entrar
                     </a>

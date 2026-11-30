@@ -1,7 +1,9 @@
 package com.example.aula4.Controller;
 
 import com.example.aula4.Model.Medico;
+import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.MedicoRepository;
+import com.example.aula4.Service.UsuarioService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,9 +22,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class MedicoController {
 
     private final MedicoRepository repository;
+    private final UsuarioService usuarioService;
 
-    public MedicoController(MedicoRepository repository) {
+    public MedicoController(MedicoRepository repository, UsuarioService usuarioService) {
         this.repository = repository;
+        this.usuarioService = usuarioService;
     }
 
     @GetMapping("/list")
@@ -34,6 +38,9 @@ public class MedicoController {
 
     @GetMapping("/form")
     public ModelAndView form(@ModelAttribute("medico") Medico medico) {
+        if (medico.getUsuario() == null) {
+            medico.setUsuario(new Usuario());
+        }
         ModelAndView mv = new ModelAndView("medico/form");
         mv.addObject("medico", medico);
         return mv;
@@ -43,6 +50,7 @@ public class MedicoController {
     public ModelAndView save(@Valid @ModelAttribute("medico") Medico medico,
                              BindingResult result,
                              RedirectAttributes attributes) {
+        usuarioService.prepararNovoUsuario(medico, result);
         if (result.hasErrors()) {
             return new ModelAndView("medico/form");
         }
@@ -56,6 +64,8 @@ public class MedicoController {
     public ModelAndView update(@Valid @ModelAttribute("medico") Medico medico,
                                BindingResult result,
                                RedirectAttributes attributes) {
+        Medico existente = medico.getId() != null ? repository.medico(medico.getId()) : null;
+        usuarioService.prepararAtualizacaoUsuario(medico, existente, result);
         if (result.hasErrors()) {
             return new ModelAndView("medico/form");
         }
