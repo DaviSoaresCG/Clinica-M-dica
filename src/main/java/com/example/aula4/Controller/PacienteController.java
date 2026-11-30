@@ -50,7 +50,7 @@ public class PacienteController {
     public ModelAndView save(@Valid @ModelAttribute("paciente") Paciente paciente,
                              BindingResult result,
                              RedirectAttributes attributes) {
-        usuarioService.prepararNovoUsuario(paciente, result);
+        usuarioService.prepararNovoUsuario(paciente, UsuarioService.PERFIL_PACIENTE, result);
         if (result.hasErrors()) {
             return new ModelAndView("paciente/form");
         }
@@ -65,7 +65,7 @@ public class PacienteController {
                                BindingResult result,
                                RedirectAttributes attributes) {
         Paciente existente = paciente.getId() != null ? repository.paciente(paciente.getId()) : null;
-        usuarioService.prepararAtualizacaoUsuario(paciente, existente, result);
+        usuarioService.prepararAtualizacaoUsuario(paciente, existente, UsuarioService.PERFIL_PACIENTE, result);
         if (result.hasErrors()) {
             return new ModelAndView("paciente/form");
         }

@@ -1,0 +1,183 @@
+package com.example.aula4.Controller;
+
+import com.example.aula4.Model.Agenda;
+import com.example.aula4.Model.Agendamento;
+import com.example.aula4.Model.Medico;
+import com.example.aula4.Model.Paciente;
+import com.example.aula4.Model.StatusAgenda;
+import com.example.aula4.Model.StatusAgendamento;
+import com.example.aula4.Model.Usuario;
+import com.example.aula4.Repository.PacienteRepository;
+import com.example.aula4.Repository.UsuarioRepository;
+import com.example.aula4.Service.AgendaService;
+import com.example.aula4.Service.AgendamentoService;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
+
+@Controller
+@RequestMapping("/agendamentos")
+public class AgendamentoController {
+
+    private final AgendamentoService agendamentoService;
+    private final AgendaService agendaService;
+    private final PacienteRepository pacienteRepository;
+    private final UsuarioRepository usuarioRepository;
+
+    public AgendamentoController(AgendamentoService agendamentoService,
+                                 AgendaService agendaService,
+                                 PacienteRepository pacienteRepository,
+                                 UsuarioRepository usuarioRepository) {
+        this.agendamentoService = agendamentoService;
+        this.agendaService = agendaService;
+        this.pacienteRepository = pacienteRepository;
+        this.usuarioRepository = usuarioRepository;
+    }
+
+    @GetMapping("/list")
+    public String list(Authentication authentication, Model model) {
+        List<Agendamento> agendamentos;
+        if (ehAdminOuSecretaria(authentication)) {
+            agendamentos = agendamentoService.listarTodos();
+        } else {
+            Usuario usuario = buscarUsuarioLogado(authentication);
+            if (usuario != null && usuario.getPessoa() instanceof Paciente paciente) {
+                agendamentos = agendamentoService.listarPorPaciente(paciente.getId());
+            } else if (usuario != null && usuario.getPessoa() instanceof Medico medico) {
+                agendamentos = agendamentoService.listarPorMedico(medico.getId());
+            } else {
+                agendamentos = Collections.emptyList();
+            }
+        }
+        model.addAttribute("agendamentos", agendamentos);
+        return "agendamento/list";
+    }
+
+    @GetMapping("/novo/{agendaId}")
+    public String novo(@PathVariable("agendaId") Long agendaId,
+                       Authentication authentication,
+                       Model model,
+                       RedirectAttributes attributes) {
+        Agenda agenda = agendaService.buscarPorId(agendaId).orElse(null);
+        if (agenda == null || agenda.getStatus() != StatusAgenda.DISPONIVEL) {
+            attributes.addFlashAttribute("erro", "Este horário não está disponível para agendamento.");
+            return "redirect:/agendas/disponiveis";
+        }
+
+        model.addAttribute("agenda", agenda);
+        if (ehAdminOuSecretaria(authentication)) {
+            model.addAttribute("pacientes", pacienteRepository.pacienteList());
+            model.addAttribute("selecionarPaciente", true);
+        } else {
+            Usuario usuario = buscarUsuarioLogado(authentication);
+            if (usuario == null || !(usuario.getPessoa() instanceof Paciente paciente)) {
+                attributes.addFlashAttribute("erro", "Sua conta não está vinculada a um cadastro de paciente.");
+                return "redirect:/agendas/disponiveis";
+            }
+            model.addAttribute("pacienteLogado", paciente);
+            model.addAttribute("selecionarPaciente", false);
+        }
+
+        return "agendamento/form";
+    }
+
+    @PostMapping("/agendar")
+    public String agendar(@RequestParam(name = "agendaId", required = false) Long agendaId,
+                          @RequestParam(name = "pacienteId", required = false) Long pacienteId,
+                          Authentication authentication,
+                          RedirectAttributes attributes) {
+        Long pacienteAlvoId = pacienteId;
+        if (!ehAdminOuSecretaria(authentication)) {
+            Usuario usuario = buscarUsuarioLogado(authentication);
+            if (usuario == null || !(usuario.getPessoa() instanceof Paciente paciente)) {
+                attributes.addFlashAttribute("erro", "Sua conta não está vinculada a um cadastro de paciente.");
+                return "redirect:/agendas/disponiveis";
+            }
+            pacienteAlvoId = paciente.getId();
+        }
+
+        try {
+            agendamentoService.agendar(agendaId, pacienteAlvoId);
+            attributes.addFlashAttribute("mensagem",
+                    "Agendamento realizado com sucesso! A consulta será registrada após confirmação de presença na clínica.");
+            return "redirect:/agendamentos/list";
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            attributes.addFlashAttribute("erro", ex.getMessage());
+            return "redirect:/agendas/disponiveis";
+        }
+    }
+
+    @GetMapping("/confirmar/{id}")
+    public String confirmarForm(@PathVariable("id") Long id,
+                                Model model,
+                                RedirectAttributes attributes) {
+        Agendamento agendamento = agendamentoService.buscarPorId(id).orElse(null);
+        if (agendamento == null) {
+            attributes.addFlashAttribute("erro", "Agendamento não encontrado.");
+            return "redirect:/agendamentos/list";
+        }
+        if (agendamento.getStatus() != StatusAgendamento.AGENDADO) {
+            attributes.addFlashAttribute("erro", "Somente agendamentos com status AGENDADO podem ter presença confirmada.");
+            return "redirect:/agendamentos/list";
+        }
+
+        model.addAttribute("agendamento", agendamento);
+        model.addAttribute("valorPadrao", AgendamentoService.VALOR_PADRAO_CONSULTA);
+        return "agendamento/confirmar";
+    }
+
+    @PostMapping("/confirmar/{id}")
+    public String confirmar(@PathVariable("id") Long id,
+                            @RequestParam(name = "value", required = false) BigDecimal value,
+                            @RequestParam(name = "observation", required = false) String observation,
+                            RedirectAttributes attributes) {
+        try {
+            agendamentoService.confirmarPresenca(id, value, observation);
+            attributes.addFlashAttribute("mensagem", "Presença confirmada e consulta registrada com sucesso!");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            attributes.addFlashAttribute("erro", ex.getMessage());
+        }
+        return "redirect:/agendamentos/list";
+    }
+
+    @PostMapping("/cancelar/{id}")
+    public String cancelar(@PathVariable("id") Long id,
+                           Authentication authentication,
+                           RedirectAttributes attributes) {
+        boolean podeCancelarQualquer = ehAdminOuSecretaria(authentication);
+        Usuario usuario = buscarUsuarioLogado(authentication);
+        try {
+            agendamentoService.cancelar(id, usuario, podeCancelarQualquer);
+            attributes.addFlashAttribute("mensagem",
+                    "Agendamento cancelado com sucesso! O horário voltou a ficar disponível na agenda.");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            attributes.addFlashAttribute("erro", ex.getMessage());
+        }
+        return "redirect:/agendamentos/list";
+    }
+
+    private boolean ehAdminOuSecretaria(Authentication authentication) {
+        if (authentication == null) {
+            return false;
+        }
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SECRETARIA"));
+    }
+
+    private Usuario buscarUsuarioLogado(Authentication authentication) {
+        if (authentication == null) {
+            return null;
+        }
+        return usuarioRepository.findByLogin(authentication.getName()).orElse(null);
+    }
+}

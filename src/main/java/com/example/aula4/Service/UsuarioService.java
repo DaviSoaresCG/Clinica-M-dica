@@ -14,7 +14,10 @@ import java.util.Optional;
 @Service
 public class UsuarioService {
 
-    public static final String PERFIL_INICIAL = "USER";
+    public static final String PERFIL_ADMIN = "ADMIN";
+    public static final String PERFIL_SECRETARIA = "SECRETARIA";
+    public static final String PERFIL_MEDICO = "MEDICO";
+    public static final String PERFIL_PACIENTE = "PACIENTE";
 
     private final UsuarioRepository usuarioRepository;
     private final PerfilRepository perfilRepository;
@@ -28,7 +31,7 @@ public class UsuarioService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public void prepararNovoUsuario(Pessoa pessoa, BindingResult result) {
+    public void prepararNovoUsuario(Pessoa pessoa, String nomePerfilInicial, BindingResult result) {
         Usuario usuario = pessoa.getUsuario();
         if (usuario == null) {
             usuario = new Usuario();
@@ -50,11 +53,14 @@ public class UsuarioService {
         usuario.setLogin(login);
         usuario.setPassword(passwordEncoder.encode(senha));
         usuario.setAtivo(true);
-        usuario.adicionarPerfil(obterOuCriarPerfilInicial());
+        usuario.adicionarPerfil(obterOuCriarPerfil(nomePerfilInicial));
         usuario.setPessoa(pessoa);
     }
 
-    public void prepararAtualizacaoUsuario(Pessoa pessoaAtualizada, Pessoa pessoaExistente, BindingResult result) {
+    public void prepararAtualizacaoUsuario(Pessoa pessoaAtualizada,
+                                           Pessoa pessoaExistente,
+                                           String nomePerfilInicial,
+                                           BindingResult result) {
         Usuario formUsuario = pessoaAtualizada.getUsuario();
         String loginInformado = (formUsuario != null && formUsuario.getLogin() != null)
                 ? formUsuario.getLogin().trim() : "";
@@ -103,7 +109,7 @@ public class UsuarioService {
 
         Usuario novoUsuario = new Usuario(loginInformado, passwordEncoder.encode(senhaInformada));
         novoUsuario.setAtivo(true);
-        novoUsuario.adicionarPerfil(obterOuCriarPerfilInicial());
+        novoUsuario.adicionarPerfil(obterOuCriarPerfil(nomePerfilInicial));
         novoUsuario.setPessoa(pessoaAtualizada);
         pessoaAtualizada.setUsuario(novoUsuario);
     }
@@ -131,8 +137,8 @@ public class UsuarioService {
         }
     }
 
-    private Perfil obterOuCriarPerfilInicial() {
-        return perfilRepository.findByNome(PERFIL_INICIAL)
-                .orElseGet(() -> perfilRepository.save(new Perfil(PERFIL_INICIAL)));
+    private Perfil obterOuCriarPerfil(String nomePerfil) {
+        return perfilRepository.findByNome(nomePerfil)
+                .orElseGet(() -> perfilRepository.save(new Perfil(nomePerfil)));
     }
 }

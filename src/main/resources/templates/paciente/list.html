@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}">
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/head :: head(~{::title})}">
     <title>Lista de Pacientes - Consultório Vida</title>
 </head>
@@ -61,7 +61,7 @@
                                 <a class="btn btn-outline-warning" th:href="@{/pacientes/edit/{id}(id=${p.id})}" title="Editar Paciente">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
-                                <a class="btn btn-outline-danger" th:href="@{/pacientes/remove/{id}(id=${p.id})}"
+                                <a sec:authorize="hasRole('ADMIN')" class="btn btn-outline-danger" th:href="@{/pacientes/remove/{id}(id=${p.id})}"
                                    onclick="return window.confirm('Tem certeza que deseja excluir este paciente?')" title="Excluir Paciente">
                                     <i class="bi bi-trash"></i>
                                 </a>

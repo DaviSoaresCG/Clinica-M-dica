@@ -40,6 +40,10 @@ public class Consulta implements Serializable {
     @JoinColumn(name = "medico_id")
     private Medico medico;
 
+    @OneToOne
+    @JoinColumn(name = "agendamento_id", unique = true)
+    private Agendamento agendamento;
+
     public Long getId() {
         return id;
     }
@@ -86,6 +90,14 @@ public class Consulta implements Serializable {
 
     public void setMedico(Medico medico) {
         this.medico = medico;
+    }
+
+    public Agendamento getAgendamento() {
+        return agendamento;
+    }
+
+    public void setAgendamento(Agendamento agendamento) {
+        this.agendamento = agendamento;
     }
 
     @AssertTrue(message = "Selecione um médico.")

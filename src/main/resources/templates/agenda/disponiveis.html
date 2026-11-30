@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/head :: head(~{::title})}">
+    <title>Horários Disponíveis - Consultório Vida</title>
+</head>
+<body>
+<main class="container my-4 flex-grow-1">
+
+    <div th:if="${mensagem != null}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle me-1"></i>
+        <span th:text="${mensagem}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+
+    <div th:if="${erro != null}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+        <span th:text="${erro}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h3 mb-1 text-primary fw-bold">
+                <i class="bi bi-clock-history me-2"></i>Horários Disponíveis
+            </h2>
+            <p class="text-muted small mb-0">Selecione um horário livre para realizar seu agendamento</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a th:href="@{/agendamentos/list}" class="btn btn-outline-secondary shadow-sm">
+                <i class="bi bi-journal-check me-1"></i> Ver Agendamentos
+            </a>
+            <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'MEDICO')" th:href="@{/agendas/form}" class="btn btn-primary shadow-sm">
+                <i class="bi bi-calendar-plus me-1"></i> Nova Disponibilidade
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-primary">
+                    <tr>
+                        <th class="ps-3">Médico</th>
+                        <th>CRM</th>
+                        <th>Data</th>
+                        <th>Horário</th>
+                        <th>Situação</th>
+                        <th sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'PACIENTE')" class="text-center pe-3">Agendamento</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="a : ${agendas}">
+                        <td class="ps-3 fw-bold text-dark">
+                            <i class="bi bi-person-badge text-primary me-1"></i>
+                            <span th:text="${a.medico.nome}"></span>
+                        </td>
+                        <td><span class="badge bg-secondary" th:text="'CRM: ' + ${a.medico.crm}"></span></td>
+                        <td>
+                            <i class="bi bi-calendar-event text-primary me-1"></i>
+                            <span th:text="${#temporals.format(a.data, 'dd/MM/yyyy')}"></span>
+                        </td>
+                        <td>
+                            <i class="bi bi-clock text-primary me-1"></i>
+                            <span th:text="${#temporals.format(a.horario, 'HH:mm')}"></span>
+                        </td>
+                        <td>
+                            <span class="badge bg-success" th:text="${a.status}">DISPONIVEL</span>
+                        </td>
+                        <td sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'PACIENTE')" class="text-center pe-3">
+                            <a th:href="@{/agendamentos/novo/{id}(id=${a.id})}" class="btn btn-primary btn-sm">
+                                <i class="bi bi-calendar-check me-1"></i> Agendar
+                            </a>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(agendas)}">
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+                            Nenhum horário disponível no momento.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

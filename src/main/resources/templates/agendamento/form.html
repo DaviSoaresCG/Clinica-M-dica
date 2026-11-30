@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(~{::title})}">
+    <title>Realizar Agendamento - Consultório Vida</title>
+</head>
+<body>
+<main class="container my-4 flex-grow-1">
+
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h4 class="card-title mb-0 fs-5 fw-bold">
+                        <i class="bi bi-calendar-check me-2"></i>Confirmar Agendamento de Horário
+                    </h4>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-light border mb-4">
+                        <h5 class="h6 fw-bold text-primary mb-3">Detalhes do Horário Selecionado</h5>
+                        <dl class="row mb-0 small">
+                            <dt class="col-sm-4 text-muted">Médico</dt>
+                            <dd class="col-sm-8 fw-semibold" th:text="${agenda.medico.nome + ' (CRM: ' + agenda.medico.crm + ')'}"></dd>
+
+                            <dt class="col-sm-4 text-muted">Data</dt>
+                            <dd class="col-sm-8 fw-semibold" th:text="${#temporals.format(agenda.data, 'dd/MM/yyyy')}"></dd>
+
+                            <dt class="col-sm-4 text-muted">Horário</dt>
+                            <dd class="col-sm-8 fw-semibold" th:text="${#temporals.format(agenda.horario, 'HH:mm')}"></dd>
+                        </dl>
+                    </div>
+
+                    <form th:action="@{/agendamentos/agendar}" method="post">
+                        <input type="hidden" name="agendaId" th:value="${agenda.id}">
+
+                        <div class="mb-4" th:if="${selecionarPaciente}">
+                            <label for="pacienteId" class="form-label fw-semibold">Paciente <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                                <select id="pacienteId" name="pacienteId" class="form-select" required>
+                                    <option value="">Selecione um paciente...</option>
+                                    <option th:each="pac : ${pacientes}"
+                                            th:value="${pac.id}"
+                                            th:text="${pac.nome + ' (CPF: ' + pac.cpf + ')'}">
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-4" th:if="${!selecionarPaciente and pacienteLogado != null}">
+                            <label class="form-label fw-semibold">Paciente</label>
+                            <input type="text" class="form-control" readonly
+                                   th:value="${pacienteLogado.nome + ' (CPF: ' + pacienteLogado.cpf + ')'}">
+                        </div>
+
+                        <div class="alert alert-info small mb-4">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Este agendamento reserva o horário na agenda. A consulta só será registrada após a confirmação de sua presença na clínica.
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a th:href="@{/agendas/disponiveis}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left me-1"></i> Voltar
+                            </a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check-circle me-1"></i> Confirmar Agendamento
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

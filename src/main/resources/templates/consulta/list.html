@@ -20,7 +20,7 @@
             </h2>
             <p class="text-muted small mb-0">Gerencie todos os agendamentos e atendimentos clínicos</p>
         </div>
-        <a th:href="@{/consultas/form}" class="btn btn-primary shadow-sm">
+        <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'MEDICO')" th:href="@{/consultas/form}" class="btn btn-primary shadow-sm">
             <i class="bi bi-calendar-plus-fill me-1"></i> Nova Consulta
         </a>
     </div>
@@ -37,7 +37,7 @@
                         <th>Médico</th>
                         <th>Paciente</th>
                         <th>Observação</th>
-                        <th sec:authorize="hasRole('ADMIN')" class="text-center pe-3">Ações</th>
+                        <th sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')" class="text-center pe-3">Ações</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -63,7 +63,7 @@
                             </span>
                         </td>
                         <td class="text-muted small" th:text="${c.observation != null and !c.observation.empty ? c.observation : '-'}"></td>
-                        <td sec:authorize="hasRole('ADMIN')" class="text-center pe-3">
+                        <td sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')" class="text-center pe-3">
                             <div class="btn-group btn-group-sm" role="group">
                                 <a class="btn btn-outline-warning" th:href="@{/consultas/edit/{id}(id=${c.id})}" title="Editar Consulta">
                                     <i class="bi bi-pencil-square"></i>

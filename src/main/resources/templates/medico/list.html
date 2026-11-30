@@ -37,7 +37,7 @@
                         <th>CPF</th>
                         <th>E-mail</th>
                         <th>Telefone</th>
-                        <th class="text-center">Histórico</th>
+                        <th sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'MEDICO')" class="text-center">Histórico</th>
                         <th sec:authorize="hasRole('ADMIN')" class="text-center pe-3">Ações</th>
                     </tr>
                     </thead>
@@ -51,7 +51,7 @@
                         <td th:text="${m.cpf}"></td>
                         <td th:text="${m.email}"></td>
                         <td th:text="${m.telefone}"></td>
-                        <td class="text-center">
+                        <td sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'MEDICO')" class="text-center">
                             <a class="btn btn-outline-info btn-sm" th:href="@{/medicos/historico/{id}(id=${m.id})}" title="Ver Histórico de Consultas">
                                 <i class="bi bi-clock-history me-1"></i> Ver Histórico
                             </a>

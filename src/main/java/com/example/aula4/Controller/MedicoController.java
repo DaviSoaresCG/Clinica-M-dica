@@ -50,7 +50,7 @@ public class MedicoController {
     public ModelAndView save(@Valid @ModelAttribute("medico") Medico medico,
                              BindingResult result,
                              RedirectAttributes attributes) {
-        usuarioService.prepararNovoUsuario(medico, result);
+        usuarioService.prepararNovoUsuario(medico, UsuarioService.PERFIL_MEDICO, result);
         if (result.hasErrors()) {
             return new ModelAndView("medico/form");
         }
@@ -65,7 +65,7 @@ public class MedicoController {
                                BindingResult result,
                                RedirectAttributes attributes) {
         Medico existente = medico.getId() != null ? repository.medico(medico.getId()) : null;
-        usuarioService.prepararAtualizacaoUsuario(medico, existente, result);
+        usuarioService.prepararAtualizacaoUsuario(medico, existente, UsuarioService.PERFIL_MEDICO, result);
         if (result.hasErrors()) {
             return new ModelAndView("medico/form");
         }

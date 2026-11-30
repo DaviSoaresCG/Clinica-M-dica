@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/head :: head(~{::title})}">
+    <title>Agendamentos - Consultório Vida</title>
+</head>
+<body>
+<main class="container my-4 flex-grow-1">
+
+    <div th:if="${mensagem != null}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle me-1"></i>
+        <span th:text="${mensagem}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+
+    <div th:if="${erro != null}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+        <span th:text="${erro}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h3 mb-1 text-primary fw-bold">
+                <i class="bi bi-journal-check me-2"></i>Agendamentos
+            </h2>
+            <p class="text-muted small mb-0">Acompanhe reservas, confirme presença na clínica ou realize cancelamentos</p>
+        </div>
+        <a th:href="@{/agendas/disponiveis}" class="btn btn-primary shadow-sm">
+            <i class="bi bi-clock me-1"></i> Ver Horários Disponíveis
+        </a>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-primary">
+                    <tr>
+                        <th class="ps-3">ID</th>
+                        <th>Médico</th>
+                        <th>Paciente</th>
+                        <th>Data</th>
+                        <th>Horário</th>
+                        <th>Situação</th>
+                        <th class="text-center pe-3">Ações</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="ag : ${agendamentos}">
+                        <td class="ps-3 fw-semibold text-secondary" th:text="${ag.id}"></td>
+                        <td class="fw-semibold text-dark" th:text="${ag.agenda.medico.nome}"></td>
+                        <td th:text="${ag.paciente.nome}"></td>
+                        <td th:text="${#temporals.format(ag.agenda.data, 'dd/MM/yyyy')}"></td>
+                        <td th:text="${#temporals.format(ag.agenda.horario, 'HH:mm')}"></td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${ag.status.name() == 'AGENDADO'} ? 'bg-warning text-dark' : (${ag.status.name() == 'REALIZADO'} ? 'bg-success' : 'bg-secondary')"
+                                  th:text="${ag.status}"></span>
+                        </td>
+                        <td class="text-center pe-3">
+                            <div class="d-inline-flex gap-1 align-items-center" th:if="${ag.status.name() == 'AGENDADO'}">
+                                <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"
+                                   th:href="@{/agendamentos/confirmar/{id}(id=${ag.id})}"
+                                   class="btn btn-success btn-sm">
+                                    <i class="bi bi-check2-circle me-1"></i> Confirmar Presença
+                                </a>
+                                <form sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'PACIENTE')"
+                                      th:action="@{/agendamentos/cancelar/{id}(id=${ag.id})}"
+                                      method="post"
+                                      class="m-0"
+                                      onsubmit="return window.confirm('Deseja cancelar este agendamento e liberar o horário?')">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                        <i class="bi bi-x-circle me-1"></i> Cancelar
+                                    </button>
+                                </form>
+                            </div>
+                            <span th:if="${ag.status.name() == 'REALIZADO'}" class="text-success small fw-semibold">
+                                <i class="bi bi-file-earmark-medical me-1"></i>
+                                <a th:href="@{/consultas/list}" class="text-decoration-none text-success">Consulta registrada</a>
+                            </span>
+                            <span th:if="${ag.status.name() == 'CANCELADO'}" class="text-muted small">Horário liberado</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(agendamentos)}">
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                            Nenhum agendamento registrado até o momento.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

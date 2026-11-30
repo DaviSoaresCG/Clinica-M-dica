@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(~{::title})}">
+    <title>Cadastrar Disponibilidade - Consultório Vida</title>
+</head>
+<body>
+<main class="container my-4 flex-grow-1">
+
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div th:if="${erro != null}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                <span th:text="${erro}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+            </div>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h4 class="card-title mb-0 fs-5 fw-bold">
+                        <i class="bi bi-calendar-plus me-2"></i>Cadastrar Disponibilidade na Agenda
+                    </h4>
+                </div>
+                <div class="card-body p-4">
+                    <form th:action="@{/agendas/save}" method="post">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="medicoId" class="form-label fw-semibold">Médico <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-person-badge"></i></span>
+                                    <select id="medicoId" name="medicoId" class="form-select" required th:disabled="${somenteProprioMedico}">
+                                        <option value="">Selecione um médico...</option>
+                                        <option th:each="med : ${medicos}"
+                                                th:value="${med.id}"
+                                                th:selected="${medicoSelecionadoId != null and medicoSelecionadoId == med.id}"
+                                                th:text="${med.nome + ' (CRM: ' + med.crm + ')'}">
+                                        </option>
+                                    </select>
+                                    <input th:if="${somenteProprioMedico}" type="hidden" name="medicoId" th:value="${medicoSelecionadoId}">
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="data" class="form-label fw-semibold">Data <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-calendar-event"></i></span>
+                                    <input type="date" id="data" name="data" class="form-control"
+                                           th:value="${dataInformada}" required>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="horario" class="form-label fw-semibold">Horário <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-clock"></i></span>
+                                    <input type="time" id="horario" name="horario" class="form-control"
+                                           th:value="${horarioInformado}" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a th:href="@{/agendas/list}" class="btn btn-outline-secondary">
+                                <i class="bi bi-x-circle me-1"></i> Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check-circle me-1"></i> Salvar Disponibilidade
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

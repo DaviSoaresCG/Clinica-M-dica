@@ -22,13 +22,13 @@ public class SecurityConfiguration {
                         .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
                         .requestMatchers("/pacientes/form").permitAll()
                         .requestMatchers(HttpMethod.POST, "/pacientes/save").permitAll()
+                        .requestMatchers("/pacientes/remove/**").hasRole("ADMIN")
                         .requestMatchers(
                                 "/pacientes/list",
                                 "/pacientes/edit/**",
-                                "/pacientes/update",
-                                "/pacientes/remove/**",
-                                "/pacientes/historico/**"
-                        ).hasRole("ADMIN")
+                                "/pacientes/update"
+                        ).hasAnyRole("ADMIN", "SECRETARIA")
+                        .requestMatchers("/pacientes/historico/**").hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
                         .requestMatchers(
                                 "/medicos/form",
                                 "/medicos/save",
@@ -36,12 +36,31 @@ public class SecurityConfiguration {
                                 "/medicos/update",
                                 "/medicos/remove/**"
                         ).hasRole("ADMIN")
+                        .requestMatchers("/medicos/historico/**").hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
+                        .requestMatchers(
+                                "/consultas/form",
+                                "/consultas/save"
+                        ).hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
                         .requestMatchers(
                                 "/consultas/edit/**",
                                 "/consultas/update",
                                 "/consultas/remove/**"
-                        ).hasRole("ADMIN")
-                        .anyRequest().authenticated() // demais requisições exigem usuário autenticado
+                        ).hasAnyRole("ADMIN", "SECRETARIA")
+                        .requestMatchers(
+                                "/agendas/form",
+                                "/agendas/save",
+                                "/agendas/list"
+                        ).hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
+                        .requestMatchers("/agendas/disponiveis").authenticated()
+                        .requestMatchers("/agendamentos/confirmar/**")
+                        .hasAnyRole("ADMIN", "SECRETARIA")
+                        .requestMatchers(
+                                "/agendamentos/novo/**",
+                                "/agendamentos/agendar",
+                                "/agendamentos/cancelar/**"
+                        ).hasAnyRole("ADMIN", "SECRETARIA", "PACIENTE")
+                        .requestMatchers("/agendamentos/list").authenticated()
+                        .anyRequest().authenticated() // demais requisições (/consultas/list, /medicos/list, /usuario/dados, etc.)
                 )
                 .formLogin(form -> form
                         .loginPage("/login") // URL da página de login que criaremos

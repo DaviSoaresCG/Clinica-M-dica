@@ -1,7 +1,15 @@
 package com.example.aula4;
 
+import com.example.aula4.Model.Agenda;
+import com.example.aula4.Model.Agendamento;
+import com.example.aula4.Model.Consulta;
 import com.example.aula4.Model.Perfil;
+import com.example.aula4.Model.StatusAgenda;
+import com.example.aula4.Model.StatusAgendamento;
 import com.example.aula4.Model.Usuario;
+import com.example.aula4.Repository.AgendaRepository;
+import com.example.aula4.Repository.AgendamentoRepository;
+import com.example.aula4.Repository.ConsultaRepository;
 import com.example.aula4.Repository.PerfilRepository;
 import com.example.aula4.Repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,8 +24,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.logout;
@@ -44,6 +58,15 @@ class Aula4ApplicationTests {
     private PerfilRepository perfilRepository;
 
     @Autowired
+    private AgendaRepository agendaRepository;
+
+    @Autowired
+    private AgendamentoRepository agendamentoRepository;
+
+    @Autowired
+    private ConsultaRepository consultaRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -62,7 +85,7 @@ class Aula4ApplicationTests {
     void contextLoads() {
     }
 
-    // --- TESTES DE SEGURANÇA, BANCO DE DADOS E PERFIS ---
+    // --- TESTES DE AUTENTICAÇÃO E PERFIS NO BANCO ---
 
     @Test
     void testLoginPagePublica() throws Exception {
@@ -86,24 +109,31 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    void testLoginComUsuarioDoBancoUser() throws Exception {
-        mockMvc.perform(formLogin("/login").user("user").password("123"))
-                .andExpect(authenticated().withUsername("user").withRoles("USER"))
+    void testLoginDosQuatroPerfisDoBanco() throws Exception {
+        mockMvc.perform(formLogin("/login").user("admin").password("admin"))
+                .andExpect(authenticated().withUsername("admin").withRoles("ADMIN"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/consultas/list"));
-    }
 
-    @Test
-    void testLoginComUsuarioDoBancoAdmin() throws Exception {
-        mockMvc.perform(formLogin("/login").user("admin").password("admin"))
-                .andExpect(authenticated().withUsername("admin").withRoles("ADMIN", "USER"))
+        mockMvc.perform(formLogin("/login").user("secretaria").password("123"))
+                .andExpect(authenticated().withUsername("secretaria").withRoles("SECRETARIA"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/consultas/list"));
+
+        mockMvc.perform(formLogin("/login").user("medico").password("123"))
+                .andExpect(authenticated().withUsername("medico").withRoles("MEDICO"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/consultas/list"));
+
+        mockMvc.perform(formLogin("/login").user("paciente").password("123"))
+                .andExpect(authenticated().withUsername("paciente").withRoles("PACIENTE"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/consultas/list"));
     }
 
     @Test
     void testLoginComSenhaInvalida() throws Exception {
-        mockMvc.perform(formLogin("/login").user("user").password("errada"))
+        mockMvc.perform(formLogin("/login").user("paciente").password("errada"))
                 .andExpect(unauthenticated())
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?error"));
@@ -115,8 +145,8 @@ class Aula4ApplicationTests {
             if (usuarioRepository.findByLogin("inativo.teste").isEmpty()) {
                 Usuario inativo = new Usuario("inativo.teste", passwordEncoder.encode("123456"));
                 inativo.setAtivo(false);
-                Perfil perfilUser = perfilRepository.findByNome("USER").orElseThrow();
-                inativo.adicionarPerfil(perfilUser);
+                Perfil perfilPaciente = perfilRepository.findByNome("PACIENTE").orElseThrow();
+                inativo.adicionarPerfil(perfilPaciente);
                 usuarioRepository.save(inativo);
             }
         });
@@ -128,7 +158,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "user", roles = "USER")
+    @WithMockUser(username = "paciente", roles = "PACIENTE")
     void testLogout() throws Exception {
         mockMvc.perform(logout("/logout"))
                 .andExpect(unauthenticated())
@@ -136,41 +166,121 @@ class Aula4ApplicationTests {
                 .andExpect(redirectedUrl("/login?logout"));
     }
 
+    // --- TESTES DE AUTORIZAÇÃO POR PERFIL (ADMIN, SECRETARIA, MEDICO, PACIENTE) ---
+
     @Test
-    @WithMockUser(username = "user", roles = "USER")
-    void testUserNaoAcessaRotasAdmin() throws Exception {
+    @WithMockUser(username = "paciente", roles = "PACIENTE")
+    void testPermissoesPaciente() throws Exception {
+        // Pode listar consultas e médicos
+        mockMvc.perform(get("/consultas/list"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Nova Consulta"))));
+        mockMvc.perform(get("/medicos/list"))
+                .andExpect(status().isOk());
+
+        // NÃO pode agendar, editar ou remover consultas
+        mockMvc.perform(get("/consultas/form"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/consultas/save").with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/consultas/edit/1"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/consultas/remove/1"))
+                .andExpect(status().isForbidden());
+
+        // NÃO pode acessar gestão de pacientes ou médicos
+        mockMvc.perform(get("/pacientes/list"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/pacientes/historico/3"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/medicos/form"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/medicos/historico/1"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
+    void testPermissoesSecretaria() throws Exception {
+        // Pode listar, agendar, editar consultas e gerenciar pacientes (exceto remover)
+        mockMvc.perform(get("/consultas/list"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Nova Consulta")));
+        mockMvc.perform(get("/consultas/form"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/consultas/edit/1"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/pacientes/list"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/pacientes/edit/3"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/pacientes/historico/3"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/list"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/historico/1"))
+                .andExpect(status().isOk());
+
+        // NÃO pode remover pacientes nem gerenciar médicos
+        mockMvc.perform(get("/pacientes/remove/4"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/medicos/form"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/medicos/remove/2"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "medico", roles = "MEDICO")
+    void testPermissoesMedico() throws Exception {
+        // Pode listar/agendar consultas e ver históricos
+        mockMvc.perform(get("/consultas/list"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/consultas/form"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/pacientes/historico/3"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/list"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/historico/1"))
+                .andExpect(status().isOk());
+
+        // NÃO pode editar/remover consultas nem listar/gerenciar pacientes ou cadastrar médicos
+        mockMvc.perform(get("/consultas/edit/1"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/consultas/remove/1"))
+                .andExpect(status().isForbidden());
         mockMvc.perform(get("/pacientes/list"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/medicos/form"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/consultas/remove/1"))
-                .andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(username = "user", roles = "USER")
+    @WithMockUser(username = "paciente", roles = "PACIENTE")
     void testHeaderExibeUsuarioAutenticado() throws Exception {
         mockMvc.perform(get("/consultas/list"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Olá,")))
-                .andExpect(content().string(containsString("user")));
+                .andExpect(content().string(containsString("paciente")));
     }
 
     @Test
-    @WithMockUser(username = "user", roles = "USER")
+    @WithMockUser(username = "paciente", roles = "PACIENTE")
     void testUsuarioDadosExibeUsuarioEPessoaDoBanco() throws Exception {
         mockMvc.perform(get("/usuario/dados"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("usuario/dados"))
                 .andExpect(model().attributeExists("usuario"))
-                .andExpect(content().string(containsString("user")))
+                .andExpect(content().string(containsString("paciente")))
+                .andExpect(content().string(containsString("PACIENTE")))
                 .andExpect(content().string(containsString("davi@email.com")));
     }
 
     // --- TESTES DE ASSOCIAÇÃO PESSOA + USUARIO + PERFIL ---
 
     @Test
-    void testCadastroPacienteCriaUsuarioComBcryptEAutenticaNoBanco() throws Exception {
+    void testCadastroPacienteCriaUsuarioComPerfilPacienteEAutenticaNoBanco() throws Exception {
         mockMvc.perform(post("/pacientes/save")
                         .with(csrf())
                         .param("nome", "Ana Paula")
@@ -190,7 +300,7 @@ class Aula4ApplicationTests {
         assertTrue(passwordEncoder.matches("segredo123", criado.getPassword()));
 
         mockMvc.perform(formLogin("/login").user("ana.paula").password("segredo123"))
-                .andExpect(authenticated().withUsername("ana.paula").withRoles("USER"))
+                .andExpect(authenticated().withUsername("ana.paula").withRoles("PACIENTE"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/consultas/list"));
     }
@@ -203,7 +313,7 @@ class Aula4ApplicationTests {
                         .param("cpf", "12312312312")
                         .param("email", "outro@email.com")
                         .param("telefone", "63991112233")
-                        .param("usuario.login", "user")
+                        .param("usuario.login", "paciente")
                         .param("usuario.password", "123456"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("paciente/form"))
@@ -212,9 +322,9 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    void testCadastroMedicoCriaUsuarioComBcryptEAutenticaNoBanco() throws Exception {
+    void testCadastroMedicoCriaUsuarioComPerfilMedicoEAutenticaNoBanco() throws Exception {
         mockMvc.perform(post("/medicos/save")
-                        .with(user("admin").roles("ADMIN", "USER"))
+                        .with(user("admin").roles("ADMIN"))
                         .with(csrf())
                         .param("nome", "Dra. Helena Souza")
                         .param("crm", "445566")
@@ -228,16 +338,16 @@ class Aula4ApplicationTests {
                 .andExpect(flash().attributeExists("mensagem"));
 
         mockMvc.perform(formLogin("/login").user("dra.helena").password("medico123"))
-                .andExpect(authenticated().withUsername("dra.helena").withRoles("USER"))
+                .andExpect(authenticated().withUsername("dra.helena").withRoles("MEDICO"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/consultas/list"));
     }
 
     @Test
     void testEditarPacienteSemNovaSenhaPreservaHashEAtualizaQuandoInformada() throws Exception {
-        // Edita paciente id=3 (Davi Soares, vinculado ao usuario 'user' com senha '123') sem trocar senha
+        // Edita paciente id=3 (Davi Soares, vinculado ao usuario 'paciente' com senha '123') sem trocar senha
         mockMvc.perform(post("/pacientes/update")
-                        .with(user("admin").roles("ADMIN", "USER"))
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("id", "3")
                         .param("nome", "Davi Soares Atualizado")
@@ -245,16 +355,16 @@ class Aula4ApplicationTests {
                         .param("email", "davi@email.com")
                         .param("telefone", "63992008888")
                         .param("convenio", "Unimed")
-                        .param("usuario.login", "user")
+                        .param("usuario.login", "paciente")
                         .param("usuario.password", ""))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/pacientes/list"));
 
         // Senha antiga continua funcionando normalmente
-        mockMvc.perform(formLogin("/login").user("user").password("123"))
-                .andExpect(authenticated().withUsername("user").withRoles("USER"));
+        mockMvc.perform(formLogin("/login").user("paciente").password("123"))
+                .andExpect(authenticated().withUsername("paciente").withRoles("PACIENTE"));
 
-        // Agora altera a senha na edição de outro paciente (criado para não impactar outros testes com 'user')
+        // Agora altera a senha na edição de outro paciente
         mockMvc.perform(post("/pacientes/save")
                         .with(csrf())
                         .param("nome", "Lucas Mendes")
@@ -271,7 +381,7 @@ class Aula4ApplicationTests {
                 .getId();
 
         mockMvc.perform(post("/pacientes/update")
-                        .with(user("admin").roles("ADMIN", "USER"))
+                        .with(user("admin").roles("ADMIN"))
                         .with(csrf())
                         .param("id", String.valueOf(lucasPessoaId))
                         .param("nome", "Lucas Mendes")
@@ -287,27 +397,27 @@ class Aula4ApplicationTests {
                 .andExpect(unauthenticated());
 
         mockMvc.perform(formLogin("/login").user("lucas.mendes").password("senhaNova123"))
-                .andExpect(authenticated().withUsername("lucas.mendes").withRoles("USER"));
+                .andExpect(authenticated().withUsername("lucas.mendes").withRoles("PACIENTE"));
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void testTelaEdicaoPacienteNaoVazaHashESuportaPessoaSemUsuario() throws Exception {
         mockMvc.perform(get("/pacientes/edit/3"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("paciente/form"))
-                .andExpect(content().string(containsString("value=\"user\"")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("$2a$"))));
+                .andExpect(content().string(containsString("value=\"paciente\"")))
+                .andExpect(content().string(not(containsString("$2a$"))));
 
         mockMvc.perform(get("/pacientes/edit/4"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("paciente/form"));
     }
 
-    // --- TESTES DAS ROTAS EXISTENTES ---
+    // --- TESTES DAS ROTAS EXISTENTES E VALIDAÇÃO ---
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void testPacientesList() throws Exception {
         mockMvc.perform(get("/pacientes/list"))
                 .andExpect(status().isOk())
@@ -322,7 +432,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void testPacientesHistorico() throws Exception {
         mockMvc.perform(get("/pacientes/historico/3"))
                 .andExpect(status().isOk())
@@ -330,7 +440,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "user", roles = "USER")
+    @WithMockUser(username = "paciente", roles = "PACIENTE")
     void testMedicosList() throws Exception {
         mockMvc.perform(get("/medicos/list"))
                 .andExpect(status().isOk())
@@ -338,7 +448,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void testMedicosForm() throws Exception {
         mockMvc.perform(get("/medicos/form"))
                 .andExpect(status().isOk())
@@ -346,7 +456,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "user", roles = "USER")
+    @WithMockUser(username = "medico", roles = "MEDICO")
     void testMedicosHistorico() throws Exception {
         mockMvc.perform(get("/medicos/historico/1"))
                 .andExpect(status().isOk())
@@ -354,7 +464,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "user", roles = "USER")
+    @WithMockUser(username = "paciente", roles = "PACIENTE")
     void testConsultasList() throws Exception {
         mockMvc.perform(get("/consultas/list"))
                 .andExpect(status().isOk())
@@ -362,14 +472,12 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "user", roles = "USER")
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testConsultasForm() throws Exception {
         mockMvc.perform(get("/consultas/form"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("consulta/form"));
     }
-
-    // --- TESTES DE VALIDAÇÃO ---
 
     @Test
     void testPacienteSaveInvalido() throws Exception {
@@ -405,7 +513,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void testMedicoSaveInvalido() throws Exception {
         mockMvc.perform(post("/medicos/save")
                         .with(csrf())
@@ -424,7 +532,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void testMedicoSaveValido() throws Exception {
         mockMvc.perform(post("/medicos/save")
                         .with(csrf())
@@ -441,7 +549,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "user", roles = "USER")
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testConsultaSaveInvalido() throws Exception {
         mockMvc.perform(post("/consultas/save")
                         .with(csrf())
@@ -471,11 +579,228 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
-    void testConsultaRemove() throws Exception {
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
+    void testSecretariaRemoveConsulta() throws Exception {
         mockMvc.perform(get("/consultas/remove/2"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/consultas/list"))
                 .andExpect(flash().attributeExists("mensagem"));
+    }
+
+    // --- TESTES DA FUNCIONALIDADE DE AGENDA DA CLÍNICA ---
+
+    @Test
+    void testCadastrarDisponibilidadeEImpedirDuplicidade() throws Exception {
+        // Paciente não pode cadastrar disponibilidade
+        mockMvc.perform(get("/agendas/form").with(user("paciente").roles("PACIENTE")))
+                .andExpect(status().isForbidden());
+
+        // Médico cadastra disponibilidade com sucesso (status inicial DISPONIVEL)
+        mockMvc.perform(post("/agendas/save")
+                        .with(user("medico").roles("MEDICO"))
+                        .with(csrf())
+                        .param("medicoId", "1")
+                        .param("data", "2026-12-20")
+                        .param("horario", "08:30"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendas/list"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        assertTrue(agendaRepository.existsByMedicoIdAndDataAndHorario(
+                1L, LocalDate.of(2026, 12, 20), LocalTime.of(8, 30)));
+
+        // Horário duplicado para o mesmo médico deve ser rejeitado
+        mockMvc.perform(post("/agendas/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("medicoId", "1")
+                        .param("data", "2026-12-20")
+                        .param("horario", "08:30"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("agenda/form"))
+                .andExpect(model().attributeExists("erro"));
+    }
+
+    @Test
+    void testFluxoCompletoAgendamentoConfirmacaoEConsulta() throws Exception {
+        // 1. Cadastra disponibilidade dedicada para este fluxo
+        mockMvc.perform(post("/agendas/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("medicoId", "1")
+                        .param("data", "2026-12-21")
+                        .param("horario", "11:00"))
+                .andExpect(status().is3xxRedirection());
+
+        Agenda agenda = agendaRepository.findAllByOrderByDataAscHorarioAsc().stream()
+                .filter(a -> a.getData().equals(LocalDate.of(2026, 12, 21))
+                        && a.getHorario().equals(LocalTime.of(11, 0)))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(StatusAgenda.DISPONIVEL, agenda.getStatus());
+
+        // 2. Horário aparece na tela de disponíveis
+        mockMvc.perform(get("/agendas/disponiveis").with(user("paciente").roles("PACIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("agenda/disponiveis"))
+                .andExpect(content().string(containsString("21/12/2026")));
+
+        int consultasAntes = consultaRepository.consultaList().size();
+
+        // 3. Paciente agenda o horário
+        mockMvc.perform(post("/agendamentos/agendar")
+                        .with(user("paciente").roles("PACIENTE"))
+                        .with(csrf())
+                        .param("agendaId", String.valueOf(agenda.getId())))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendamentos/list"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        // Agenda passa para AGENDADO, nenhuma Consulta é criada ainda!
+        Agenda agendaPosReserva = agendaRepository.findById(agenda.getId()).orElseThrow();
+        assertEquals(StatusAgenda.AGENDADO, agendaPosReserva.getStatus());
+        assertEquals(consultasAntes, consultaRepository.consultaList().size());
+
+        // Horário reservado não aparece mais na listagem de disponíveis
+        mockMvc.perform(get("/agendas/disponiveis").with(user("paciente").roles("PACIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("21/12/2026"))));
+
+        // Tentativa de agendar novamente o mesmo horário ocupado deve falhar com erro
+        mockMvc.perform(post("/agendamentos/agendar")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("agendaId", String.valueOf(agenda.getId()))
+                        .param("pacienteId", "4"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendas/disponiveis"))
+                .andExpect(flash().attributeExists("erro"));
+
+        Agendamento agendamento = agendamentoRepository.findAllByOrderByAgendaDataAscAgendaHorarioAsc().stream()
+                .filter(ag -> ag.getAgenda().getId().equals(agenda.getId()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(StatusAgendamento.AGENDADO, agendamento.getStatus());
+        assertEquals(3L, agendamento.getPaciente().getId());
+
+        // 4. Paciente e Médico NÃO podem confirmar presença (somente clínica: ADMIN/SECRETARIA)
+        mockMvc.perform(post("/agendamentos/confirmar/" + agendamento.getId())
+                        .with(user("paciente").roles("PACIENTE"))
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/agendamentos/confirmar/" + agendamento.getId())
+                        .with(user("medico").roles("MEDICO"))
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        // 5. Secretaria confirma presença -> Consulta é criada vinculada ao Agendamento e status vira REALIZADO
+        mockMvc.perform(get("/agendamentos/confirmar/" + agendamento.getId())
+                        .with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("agendamento/confirmar"));
+
+        mockMvc.perform(post("/agendamentos/confirmar/" + agendamento.getId())
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("value", "320.00")
+                        .param("observation", "Atendimento confirmado pela recepção"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendamentos/list"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        Agendamento agendamentoConfirmado = agendamentoRepository.findById(agendamento.getId()).orElseThrow();
+        assertEquals(StatusAgendamento.REALIZADO, agendamentoConfirmado.getStatus());
+        assertEquals(consultasAntes + 1, consultaRepository.consultaList().size());
+
+        Consulta consultaRegistrada = consultaRepository.consultaList().stream()
+                .filter(c -> c.getAgendamento() != null && c.getAgendamento().getId().equals(agendamento.getId()))
+                .findFirst()
+                .orElseThrow();
+        assertNotNull(consultaRegistrada.getId());
+        assertEquals(1L, consultaRegistrada.getMedico().getId());
+        assertEquals(3L, consultaRegistrada.getPaciente().getId());
+
+        // 6. Não permite confirmar novamente nem cancelar agendamento já REALIZADO
+        mockMvc.perform(post("/agendamentos/confirmar/" + agendamento.getId())
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("value", "320.00"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("erro"));
+
+        mockMvc.perform(post("/agendamentos/cancelar/" + agendamento.getId())
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("erro"));
+    }
+
+    @Test
+    void testCancelamentoLiberaHorarioEPermiteReagendamentoPorOutroPaciente() throws Exception {
+        // Cadastra disponibilidade
+        mockMvc.perform(post("/agendas/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("medicoId", "2")
+                        .param("data", "2026-12-22")
+                        .param("horario", "15:30"))
+                .andExpect(status().is3xxRedirection());
+
+        Agenda agenda = agendaRepository.findAllByOrderByDataAscHorarioAsc().stream()
+                .filter(a -> a.getData().equals(LocalDate.of(2026, 12, 22))
+                        && a.getHorario().equals(LocalTime.of(15, 30)))
+                .findFirst()
+                .orElseThrow();
+
+        // Paciente (id=3) agenda o horário
+        mockMvc.perform(post("/agendamentos/agendar")
+                        .with(user("paciente").roles("PACIENTE"))
+                        .with(csrf())
+                        .param("agendaId", String.valueOf(agenda.getId())))
+                .andExpect(status().is3xxRedirection());
+
+        Agendamento primeiroAgendamento = agendamentoRepository.findAllByOrderByAgendaDataAscAgendaHorarioAsc().stream()
+                .filter(ag -> ag.getAgenda().getId().equals(agenda.getId()))
+                .findFirst()
+                .orElseThrow();
+
+        // Paciente cancela seu próprio agendamento
+        mockMvc.perform(post("/agendamentos/cancelar/" + primeiroAgendamento.getId())
+                        .with(user("paciente").roles("PACIENTE"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendamentos/list"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        assertEquals(StatusAgendamento.CANCELADO,
+                agendamentoRepository.findById(primeiroAgendamento.getId()).orElseThrow().getStatus());
+        assertEquals(StatusAgenda.DISPONIVEL,
+                agendaRepository.findById(agenda.getId()).orElseThrow().getStatus());
+
+        // Outro paciente (id=4, Maria Oliveira) consegue agendar o mesmo horário liberado!
+        mockMvc.perform(post("/agendamentos/agendar")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("agendaId", String.valueOf(agenda.getId()))
+                        .param("pacienteId", "4"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendamentos/list"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        assertEquals(StatusAgenda.AGENDADO,
+                agendaRepository.findById(agenda.getId()).orElseThrow().getStatus());
+
+        Agendamento segundoAgendamento = agendamentoRepository.findAllByOrderByAgendaDataAscAgendaHorarioAsc().stream()
+                .filter(ag -> ag.getAgenda().getId().equals(agenda.getId())
+                        && ag.getStatus() == StatusAgendamento.AGENDADO)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(4L, segundoAgendamento.getPaciente().getId());
+
+        // Paciente (id=3) NÃO pode cancelar o agendamento do paciente id=4 -> 403 Forbidden
+        mockMvc.perform(post("/agendamentos/cancelar/" + segundoAgendamento.getId())
+                        .with(user("paciente").roles("PACIENTE"))
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
     }
 }
