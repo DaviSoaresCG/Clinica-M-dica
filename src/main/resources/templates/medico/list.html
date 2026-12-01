@@ -25,6 +25,26 @@
         </a>
     </div>
 
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-3">
+            <form th:action="@{/medicos/list}" method="get" class="row g-2 align-items-end">
+                <div class="col-md-8">
+                    <label for="buscaMedico" class="form-label small fw-semibold mb-1">Pesquisar médico</label>
+                    <input type="text" id="buscaMedico" name="busca" class="form-control form-control-sm"
+                           th:value="${busca}" placeholder="Digite nome ou CRM...">
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-search me-1"></i> Pesquisar
+                    </button>
+                    <a th:href="@{/medicos/list}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-x-lg me-1"></i> Limpar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card shadow-sm border-0">
         <div class="card-body p-0">
             <div class="table-responsive">

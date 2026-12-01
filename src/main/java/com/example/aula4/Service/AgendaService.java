@@ -40,6 +40,11 @@ public class AgendaService {
     }
 
     @Transactional(readOnly = true)
+    public List<Agenda> filtrar(Long medicoId, LocalDate data, StatusAgenda status) {
+        return agendaRepository.filtrar(medicoId, data, status);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<Agenda> buscarPorId(Long id) {
         return agendaRepository.findById(id);
     }

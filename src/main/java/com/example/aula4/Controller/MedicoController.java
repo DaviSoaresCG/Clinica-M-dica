@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -30,9 +31,10 @@ public class MedicoController {
     }
 
     @GetMapping("/list")
-    public ModelAndView list() {
+    public ModelAndView list(@RequestParam(name = "busca", required = false) String busca) {
         ModelAndView mv = new ModelAndView("medico/list");
-        mv.addObject("medicos", repository.medicoList());
+        mv.addObject("medicos", repository.buscar(busca));
+        mv.addObject("busca", busca);
         return mv;
     }
 

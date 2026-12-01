@@ -17,32 +17,41 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class AgendamentoService {
 
-    public static final BigDecimal VALOR_PADRAO_CONSULTA = new BigDecimal("250.00");
+    public static final BigDecimal VALOR_PADRAO_CONSULTA = ValorConsultaMedicoService.VALOR_PADRAO_FALLBACK;
 
     private final AgendamentoRepository agendamentoRepository;
     private final AgendaRepository agendaRepository;
     private final PacienteRepository pacienteRepository;
     private final ConsultaRepository consultaRepository;
+    private final ValorConsultaMedicoService valorConsultaMedicoService;
 
     public AgendamentoService(AgendamentoRepository agendamentoRepository,
                               AgendaRepository agendaRepository,
                               PacienteRepository pacienteRepository,
-                              ConsultaRepository consultaRepository) {
+                              ConsultaRepository consultaRepository,
+                              ValorConsultaMedicoService valorConsultaMedicoService) {
         this.agendamentoRepository = agendamentoRepository;
         this.agendaRepository = agendaRepository;
         this.pacienteRepository = pacienteRepository;
         this.consultaRepository = consultaRepository;
+        this.valorConsultaMedicoService = valorConsultaMedicoService;
     }
 
     @Transactional(readOnly = true)
     public List<Agendamento> listarTodos() {
         return agendamentoRepository.findAllByOrderByAgendaDataAscAgendaHorarioAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Agendamento> filtrar(Long medicoId, Long pacienteId, LocalDate data, StatusAgendamento status) {
+        return agendamentoRepository.filtrar(medicoId, pacienteId, data, status);
     }
 
     @Transactional(readOnly = true)
@@ -114,7 +123,9 @@ public class AgendamentoService {
             throw new IllegalStateException("Não é possível confirmar presença de um agendamento cancelado.");
         }
 
-        BigDecimal valorConsulta = valor != null ? valor : VALOR_PADRAO_CONSULTA;
+        BigDecimal valorVigente = valorConsultaMedicoService.obterValorVigente(
+                agendamento.getAgenda().getMedico().getId());
+        BigDecimal valorConsulta = valor != null ? valor : valorVigente;
         if (valorConsulta.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("O valor da consulta deve ser maior que zero.");
         }
