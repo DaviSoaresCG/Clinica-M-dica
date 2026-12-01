@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,7 @@ import java.util.Optional;
 public class AgendamentoService {
 
     public static final BigDecimal VALOR_PADRAO_CONSULTA = ValorConsultaMedicoService.VALOR_PADRAO_FALLBACK;
+    private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final AgendamentoRepository agendamentoRepository;
     private final AgendaRepository agendaRepository;
@@ -57,6 +59,12 @@ public class AgendamentoService {
     @Transactional(readOnly = true)
     public List<Agendamento> listarAguardandoConfirmacao() {
         return agendamentoRepository.findByStatusOrderByAgendaDataAscAgendaHorarioAsc(StatusAgendamento.AGENDADO);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Agendamento> listarAguardandoConfirmacaoHoje() {
+        return agendamentoRepository.findByStatusAndAgendaDataOrderByAgendaHorarioAsc(
+                StatusAgendamento.AGENDADO, LocalDate.now());
     }
 
     @Transactional(readOnly = true)
@@ -121,6 +129,11 @@ public class AgendamentoService {
         }
         if (agendamento.getStatus() == StatusAgendamento.CANCELADO) {
             throw new IllegalStateException("Não é possível confirmar presença de um agendamento cancelado.");
+        }
+        if (!agendamento.isDiaDoAgendamento()) {
+            String dataAgendada = agendamento.getAgenda().getData().format(FORMATO_DATA);
+            throw new IllegalStateException(
+                    "A confirmação de presença só pode ser realizada no dia do agendamento (" + dataAgendada + ").");
         }
 
         BigDecimal valorVigente = valorConsultaMedicoService.obterValorVigente(

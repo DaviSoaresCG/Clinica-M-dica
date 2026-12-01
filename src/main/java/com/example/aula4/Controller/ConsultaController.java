@@ -32,7 +32,6 @@ import java.time.LocalTime;
 import java.util.Collections;
 import java.util.List;
 
-@Transactional
 @Controller
 @RequestMapping("consultas")
 public class ConsultaController {
@@ -104,7 +103,7 @@ public class ConsultaController {
     public ModelAndView form(@ModelAttribute("consulta") Consulta consulta) {
         ModelAndView mv = new ModelAndView("consulta/form");
         mv.addObject("consulta", consulta);
-        mv.addObject("agendamentosPendentes", agendamentoService.listarAguardandoConfirmacao());
+        mv.addObject("agendamentosPendentes", agendamentoService.listarAguardandoConfirmacaoHoje());
         mv.addObject("valoresVigentes", valorConsultaMedicoService.mapearValoresVigentesPorMedico());
         mv.addObject("valorPadrao", ValorConsultaMedicoService.VALOR_PADRAO_FALLBACK);
         return mv;
@@ -133,6 +132,7 @@ public class ConsultaController {
         }
     }
 
+    @Transactional
     @PostMapping("/update")
     public ModelAndView update(@Valid @ModelAttribute("consulta") Consulta consulta,
                                BindingResult result,
@@ -165,6 +165,7 @@ public class ConsultaController {
         return mv;
     }
 
+    @Transactional
     @GetMapping("/remove/{id}")
     public ModelAndView remove(@PathVariable("id") Long id, RedirectAttributes attributes) {
         repository.remove(id);
@@ -179,7 +180,7 @@ public class ConsultaController {
         ModelAndView mv = new ModelAndView("consulta/form");
         mv.addObject("consulta", new Consulta());
         mv.addObject("erro", mensagemErro);
-        mv.addObject("agendamentosPendentes", agendamentoService.listarAguardandoConfirmacao());
+        mv.addObject("agendamentosPendentes", agendamentoService.listarAguardandoConfirmacaoHoje());
         mv.addObject("valoresVigentes", valorConsultaMedicoService.mapearValoresVigentesPorMedico());
         mv.addObject("agendamentoSelecionadoId", agendamentoId);
         mv.addObject("valorPadrao", value != null ? value : ValorConsultaMedicoService.VALOR_PADRAO_FALLBACK);

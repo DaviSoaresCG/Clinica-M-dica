@@ -28,6 +28,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -580,17 +581,20 @@ class Aula4ApplicationTests {
 
     @Test
     void testRegistrarConsultaViaConsultasFormExigeAgendamentoPendente() throws Exception {
-        // Cria disponibilidade e agendamento pendente
+        LocalDate hoje = LocalDate.now();
+        String hojeFormatado = hoje.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+        // Cria disponibilidade para HOJE e agendamento pendente
         mockMvc.perform(post("/agendas/save")
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf())
                         .param("medicoId", "2")
-                        .param("data", "2026-12-23")
+                        .param("data", hoje.toString())
                         .param("horario", "16:00"))
                 .andExpect(status().is3xxRedirection());
 
         Agenda agenda = agendaRepository.findAllByOrderByDataAscHorarioAsc().stream()
-                .filter(a -> a.getData().equals(LocalDate.of(2026, 12, 23))
+                .filter(a -> a.getData().equals(hoje)
                         && a.getHorario().equals(LocalTime.of(16, 0)))
                 .findFirst()
                 .orElseThrow();
@@ -606,11 +610,11 @@ class Aula4ApplicationTests {
                 .findFirst()
                 .orElseThrow();
 
-        // /consultas/form lista o agendamento pendente
+        // /consultas/form lista o agendamento pendente de HOJE
         mockMvc.perform(get("/consultas/form").with(user("secretaria").roles("SECRETARIA")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("consulta/form"))
-                .andExpect(content().string(containsString("23/12/2026 às 16:00")));
+                .andExpect(content().string(containsString(hojeFormatado + " às 16:00")));
 
         // POST /consultas/save confirma presença, cria Consulta vinculada e marca Agendamento como REALIZADO
         mockMvc.perform(post("/consultas/save")
@@ -689,17 +693,20 @@ class Aula4ApplicationTests {
 
     @Test
     void testFluxoCompletoAgendamentoConfirmacaoEConsulta() throws Exception {
-        // 1. Cadastra disponibilidade dedicada para este fluxo
+        LocalDate hoje = LocalDate.now();
+        String hojeFormatado = hoje.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+        // 1. Cadastra disponibilidade para HOJE para permitir confirmação de presença no dia
         mockMvc.perform(post("/agendas/save")
                         .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("medicoId", "1")
-                        .param("data", "2026-12-21")
+                        .param("data", hoje.toString())
                         .param("horario", "11:00"))
                 .andExpect(status().is3xxRedirection());
 
         Agenda agenda = agendaRepository.findAllByOrderByDataAscHorarioAsc().stream()
-                .filter(a -> a.getData().equals(LocalDate.of(2026, 12, 21))
+                .filter(a -> a.getData().equals(hoje)
                         && a.getHorario().equals(LocalTime.of(11, 0)))
                 .findFirst()
                 .orElseThrow();
@@ -709,7 +716,8 @@ class Aula4ApplicationTests {
         mockMvc.perform(get("/agendas/disponiveis").with(user("paciente").roles("PACIENTE")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("agenda/disponiveis"))
-                .andExpect(content().string(containsString("21/12/2026")));
+                .andExpect(content().string(containsString(hojeFormatado)))
+                .andExpect(content().string(containsString("11:00")));
 
         int consultasAntes = consultaRepository.consultaList().size();
 
@@ -730,7 +738,7 @@ class Aula4ApplicationTests {
         // Horário reservado não aparece mais na listagem de disponíveis
         mockMvc.perform(get("/agendas/disponiveis").with(user("paciente").roles("PACIENTE")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString("21/12/2026"))));
+                .andExpect(content().string(not(containsString("11:00"))));
 
         // Tentativa de agendar novamente o mesmo horário ocupado deve falhar com erro
         mockMvc.perform(post("/agendamentos/agendar")
@@ -977,17 +985,18 @@ class Aula4ApplicationTests {
                 && v.getValor().compareTo(new java.math.BigDecimal("350.00")) == 0
                 && v.getDataFimVigencia() != null));
 
-        // Cria disponibilidade + agendamento para Dr. Carlos e confirma presença SEM informar valor manual -> usa 410.00 vigente!
+        // Cria disponibilidade para HOJE + agendamento para Dr. Carlos e confirma presença SEM informar valor manual -> usa 410.00 vigente!
+        LocalDate hoje = LocalDate.now();
         mockMvc.perform(post("/agendas/save")
                         .with(user("admin").roles("ADMIN"))
                         .with(csrf())
                         .param("medicoId", "2")
-                        .param("data", "2026-12-29")
+                        .param("data", hoje.toString())
                         .param("horario", "17:00"))
                 .andExpect(status().is3xxRedirection());
 
         Agenda agendaValor = agendaRepository.findAllByOrderByDataAscHorarioAsc().stream()
-                .filter(a -> a.getData().equals(LocalDate.of(2026, 12, 29))
+                .filter(a -> a.getData().equals(hoje)
                         && a.getHorario().equals(LocalTime.of(17, 0)))
                 .findFirst()
                 .orElseThrow();
@@ -1036,5 +1045,95 @@ class Aula4ApplicationTests {
                 .andExpect(content().string(containsString("410.00")))
                 .andExpect(content().string(containsString("VIGENTE")))
                 .andExpect(content().string(containsString("ENCERRADO")));
+    }
+
+    @Test
+    void testConfirmarPresencaForaDoDiaDoAgendamentoEhBloqueada() throws Exception {
+        LocalDate dataFutura = LocalDate.now().plusDays(2);
+        LocalDate dataPassada = LocalDate.now().minusDays(1);
+
+        // Cria e agenda horário em data futura
+        mockMvc.perform(post("/agendas/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("medicoId", "1")
+                        .param("data", dataFutura.toString())
+                        .param("horario", "13:00"))
+                .andExpect(status().is3xxRedirection());
+
+        Agenda agendaFutura = agendaRepository.findAllByOrderByDataAscHorarioAsc().stream()
+                .filter(a -> a.getData().equals(dataFutura) && a.getHorario().equals(LocalTime.of(13, 0)))
+                .findFirst()
+                .orElseThrow();
+
+        mockMvc.perform(post("/agendamentos/agendar")
+                        .with(user("paciente").roles("PACIENTE"))
+                        .with(csrf())
+                        .param("agendaId", String.valueOf(agendaFutura.getId())))
+                .andExpect(status().is3xxRedirection());
+
+        Agendamento agFuturo = agendamentoRepository.findAllByOrderByAgendaDataAscAgendaHorarioAsc().stream()
+                .filter(ag -> ag.getAgenda().getId().equals(agendaFutura.getId()))
+                .findFirst()
+                .orElseThrow();
+
+        // Cria e agenda horário em data passada
+        mockMvc.perform(post("/agendas/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("medicoId", "1")
+                        .param("data", dataPassada.toString())
+                        .param("horario", "13:30"))
+                .andExpect(status().is3xxRedirection());
+
+        Agenda agendaPassada = agendaRepository.findAllByOrderByDataAscHorarioAsc().stream()
+                .filter(a -> a.getData().equals(dataPassada) && a.getHorario().equals(LocalTime.of(13, 30)))
+                .findFirst()
+                .orElseThrow();
+
+        mockMvc.perform(post("/agendamentos/agendar")
+                        .with(user("paciente").roles("PACIENTE"))
+                        .with(csrf())
+                        .param("agendaId", String.valueOf(agendaPassada.getId())))
+                .andExpect(status().is3xxRedirection());
+
+        Agendamento agPassado = agendamentoRepository.findAllByOrderByAgendaDataAscAgendaHorarioAsc().stream()
+                .filter(ag -> ag.getAgenda().getId().equals(agendaPassada.getId()))
+                .findFirst()
+                .orElseThrow();
+
+        int consultasAntes = consultaRepository.consultaList().size();
+
+        // Tentativa de abrir tela ou confirmar presença para data futura deve falhar
+        mockMvc.perform(get("/agendamentos/confirmar/" + agFuturo.getId())
+                        .with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendamentos/list"))
+                .andExpect(flash().attributeExists("erro"));
+
+        mockMvc.perform(post("/agendamentos/confirmar/" + agFuturo.getId())
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("value", "280.00"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendamentos/list"))
+                .andExpect(flash().attributeExists("erro"));
+
+        // Tentativa via /consultas/save para data futura ou passada também deve falhar
+        mockMvc.perform(post("/consultas/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("agendamentoId", String.valueOf(agPassado.getId()))
+                        .param("value", "280.00"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("consulta/form"))
+                .andExpect(model().attributeExists("erro"));
+
+        // Nenhum dos dois virou REALIZADO e nenhuma consulta foi criada
+        assertEquals(StatusAgendamento.AGENDADO,
+                agendamentoRepository.findById(agFuturo.getId()).orElseThrow().getStatus());
+        assertEquals(StatusAgendamento.AGENDADO,
+                agendamentoRepository.findById(agPassado.getId()).orElseThrow().getStatus());
+        assertEquals(consultasAntes, consultaRepository.consultaList().size());
     }
 }
