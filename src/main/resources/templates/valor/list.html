@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}"
+      xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(~{::title})}">
+    <title>Valores de Consulta por Médico - Consultório Vida</title>
+</head>
+<body>
+<main class="container my-4 flex-grow-1">
+
+    <div th:if="${mensagem != null}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle me-1"></i>
+        <span th:text="${mensagem}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+
+    <div th:if="${erro != null}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+        <span th:text="${erro}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h3 mb-1 text-primary fw-bold">
+                <i class="bi bi-cash-coin me-2"></i>Valores de Consulta por Médico
+            </h2>
+            <p class="text-muted small mb-0">Gerencie os valores vigentes sem alterar consultas anteriores e acompanhe o histórico de vigência</p>
+        </div>
+        <a th:href="@{/medicos/list}" class="btn btn-outline-secondary shadow-sm">
+            <i class="bi bi-arrow-left me-1"></i> Voltar para Médicos
+        </a>
+    </div>
+
+    <!-- Formulário de cadastro/atualização de valor vigente -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-primary text-white py-3">
+            <h5 class="card-title mb-0 fs-6 fw-bold">
+                <i class="bi bi-plus-circle me-2"></i>Cadastrar ou Atualizar Valor Vigente
+            </h5>
+        </div>
+        <div class="card-body">
+            <form th:action="@{/valores/save}" method="post" class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <label for="medicoId" class="form-label fw-semibold">Médico <span class="text-danger">*</span></label>
+                    <select id="medicoId" name="medicoId" class="form-select" required>
+                        <option value="">Selecione um médico...</option>
+                        <option th:each="med : ${medicos}"
+                                th:value="${med.id}"
+                                th:selected="${medicoFiltroId != null and medicoFiltroId == med.id}"
+                                th:text="${med.nome + ' (CRM: ' + med.crm + ')'}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="valor" class="form-label fw-semibold">Novo Valor (R$) <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text">R$</span>
+                        <input type="number" step="0.01" min="0.01" id="valor" name="valor"
+                               class="form-control" placeholder="0.00" required>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-success w-100 fw-semibold">
+                        <i class="bi bi-check-circle me-1"></i> Salvar Valor Vigente
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Filtro do histórico -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <form th:action="@{/valores/list}" method="get" class="row g-2 align-items-end">
+                <div class="col-md-6">
+                    <label for="filtroMedicoId" class="form-label small fw-semibold mb-1">Filtrar histórico por médico</label>
+                    <select id="filtroMedicoId" name="medicoId" class="form-select form-select-sm">
+                        <option value="">Todos os médicos</option>
+                        <option th:each="med : ${medicos}"
+                                th:value="${med.id}"
+                                th:selected="${medicoFiltroId != null and medicoFiltroId == med.id}"
+                                th:text="${med.nome + ' (CRM: ' + med.crm + ')'}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-6 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-search me-1"></i> Filtrar
+                    </button>
+                    <a th:href="@{/valores/list}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-x-lg me-1"></i> Limpar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabela de histórico de vigências -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 border-bottom">
+            <h5 class="card-title mb-0 fs-6 fw-bold text-dark">
+                <i class="bi bi-clock-history me-2 text-primary"></i>Histórico de Valores e Períodos de Vigência
+            </h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-primary">
+                    <tr>
+                        <th class="ps-3">ID</th>
+                        <th>Médico</th>
+                        <th>Valor</th>
+                        <th>Início da Vigência</th>
+                        <th>Fim da Vigência</th>
+                        <th class="text-center pe-3">Situação</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="v : ${historicoValores}">
+                        <td class="ps-3 fw-semibold text-secondary" th:text="${v.id}"></td>
+                        <td class="fw-bold text-dark" th:text="${v.medico.nome + ' (CRM: ' + v.medico.crm + ')'}"></td>
+                        <td class="fw-bold text-success" th:text="${'R$ ' + v.valor}"></td>
+                        <td th:text="${#temporals.format(v.dataInicioVigencia, 'dd/MM/yyyy HH:mm')}"></td>
+                        <td th:text="${v.dataFimVigencia != null ? #temporals.format(v.dataFimVigencia, 'dd/MM/yyyy HH:mm') : 'Em vigor'}"></td>
+                        <td class="text-center pe-3">
+                            <span th:if="${v.vigente}" class="badge bg-success">VIGENTE</span>
+                            <span th:if="${!v.vigente}" class="badge bg-secondary">ENCERRADO</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(historicoValores)}">
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                            Nenhum valor cadastrado para o filtro selecionado.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

@@ -32,6 +32,57 @@
         </a>
     </div>
 
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-3">
+            <form th:action="@{/agendamentos/list}" method="get" class="row g-2 align-items-end">
+                <div class="col-md-3" th:if="${podeFiltrarMedico}">
+                    <label for="filtroMedicoAg" class="form-label small fw-semibold mb-1">Médico</label>
+                    <select id="filtroMedicoAg" name="medicoId" class="form-select form-select-sm">
+                        <option value="">Todos os médicos</option>
+                        <option th:each="med : ${medicos}"
+                                th:value="${med.id}"
+                                th:selected="${medicoFiltroId != null and medicoFiltroId == med.id}"
+                                th:text="${med.nome}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-3" th:if="${podeFiltrarPaciente}">
+                    <label for="filtroPacienteAg" class="form-label small fw-semibold mb-1">Paciente</label>
+                    <select id="filtroPacienteAg" name="pacienteId" class="form-select form-select-sm">
+                        <option value="">Todos os pacientes</option>
+                        <option th:each="pac : ${pacientes}"
+                                th:value="${pac.id}"
+                                th:selected="${pacienteFiltroId != null and pacienteFiltroId == pac.id}"
+                                th:text="${pac.nome}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="filtroDataAg" class="form-label small fw-semibold mb-1">Data</label>
+                    <input type="date" id="filtroDataAg" name="data" class="form-control form-control-sm"
+                           th:value="${dataFiltro}">
+                </div>
+                <div class="col-md-2">
+                    <label for="filtroStatusAg" class="form-label small fw-semibold mb-1">Situação</label>
+                    <select id="filtroStatusAg" name="status" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        <option th:each="st : ${statusList}"
+                                th:value="${st}"
+                                th:selected="${statusFiltro != null and statusFiltro == st}"
+                                th:text="${st}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-search"></i> Filtrar
+                    </button>
+                    <a th:href="@{/agendamentos/list}" class="btn btn-outline-secondary btn-sm">Limpar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card shadow-sm border-0">
         <div class="card-body p-0">
             <div class="table-responsive">

@@ -37,6 +37,48 @@
         </div>
     </div>
 
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-3">
+            <form th:action="@{/agendas/list}" method="get" class="row g-2 align-items-end">
+                <div class="col-md-4" th:if="${!somenteProprioMedico}">
+                    <label for="filtroMedicoAgenda" class="form-label small fw-semibold mb-1">Médico</label>
+                    <select id="filtroMedicoAgenda" name="medicoId" class="form-select form-select-sm">
+                        <option value="">Todos os médicos</option>
+                        <option th:each="med : ${medicos}"
+                                th:value="${med.id}"
+                                th:selected="${medicoFiltroId != null and medicoFiltroId == med.id}"
+                                th:text="${med.nome + ' (CRM: ' + med.crm + ')'}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="filtroDataAgenda" class="form-label small fw-semibold mb-1">Data</label>
+                    <input type="date" id="filtroDataAgenda" name="data" class="form-control form-control-sm"
+                           th:value="${dataFiltro}">
+                </div>
+                <div class="col-md-2">
+                    <label for="filtroStatusAgenda" class="form-label small fw-semibold mb-1">Situação</label>
+                    <select id="filtroStatusAgenda" name="status" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        <option th:each="st : ${statusList}"
+                                th:value="${st}"
+                                th:selected="${statusFiltro != null and statusFiltro == st}"
+                                th:text="${st}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-search me-1"></i> Filtrar
+                    </button>
+                    <a th:href="@{/agendas/list}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-x-lg me-1"></i> Limpar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card shadow-sm border-0">
         <div class="card-body p-0">
             <div class="table-responsive">

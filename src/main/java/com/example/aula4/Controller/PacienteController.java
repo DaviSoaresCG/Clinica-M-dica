@@ -3,8 +3,11 @@ package com.example.aula4.Controller;
 import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.PacienteRepository;
+import com.example.aula4.Repository.UsuarioRepository;
 import com.example.aula4.Service.UsuarioService;
 import jakarta.validation.Valid;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.BindingResult;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -22,17 +26,22 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class PacienteController {
 
     private final PacienteRepository repository;
+    private final UsuarioRepository usuarioRepository;
     private final UsuarioService usuarioService;
 
-    public PacienteController(PacienteRepository repository, UsuarioService usuarioService) {
+    public PacienteController(PacienteRepository repository,
+                              UsuarioRepository usuarioRepository,
+                              UsuarioService usuarioService) {
         this.repository = repository;
+        this.usuarioRepository = usuarioRepository;
         this.usuarioService = usuarioService;
     }
 
     @GetMapping("/list")
-    public ModelAndView list() {
+    public ModelAndView list(@RequestParam(name = "busca", required = false) String busca) {
         ModelAndView mv = new ModelAndView("paciente/list");
-        mv.addObject("pacientes", repository.pacienteList());
+        mv.addObject("pacientes", repository.buscar(busca));
+        mv.addObject("busca", busca);
         return mv;
     }
 
@@ -89,12 +98,42 @@ public class PacienteController {
         return new ModelAndView("redirect:/pacientes/list");
     }
 
+    @GetMapping("/meu-historico")
+    public String meuHistorico(Authentication authentication) {
+        if (authentication != null) {
+            Usuario usuario = usuarioRepository.findByLogin(authentication.getName()).orElse(null);
+            if (usuario != null && usuario.getPessoa() instanceof Paciente paciente) {
+                return "redirect:/pacientes/historico/" + paciente.getId();
+            }
+        }
+        return "redirect:/consultas/list";
+    }
+
     @GetMapping("/historico/{id}")
-    public ModelAndView historico(@PathVariable("id") Long id) {
+    public ModelAndView historico(@PathVariable("id") Long id, Authentication authentication) {
+        if (!podeAcessarHistoricoQualquerPaciente(authentication)) {
+            Usuario usuario = authentication != null
+                    ? usuarioRepository.findByLogin(authentication.getName()).orElse(null)
+                    : null;
+            if (usuario == null || usuario.getPessoa() == null || !usuario.getPessoa().getId().equals(id)) {
+                throw new AccessDeniedException("Você só pode acessar o seu próprio histórico de consultas.");
+            }
+        }
+
         ModelAndView mv = new ModelAndView("paciente/historico");
         Paciente paciente = repository.paciente(id);
         mv.addObject("paciente", paciente);
         mv.addObject("consultas", paciente != null ? paciente.getConsultas() : null);
         return mv;
+    }
+
+    private boolean podeAcessarHistoricoQualquerPaciente(Authentication authentication) {
+        if (authentication == null) {
+            return false;
+        }
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
+                        || a.getAuthority().equals("ROLE_SECRETARIA")
+                        || a.getAuthority().equals("ROLE_MEDICO"));
     }
 }

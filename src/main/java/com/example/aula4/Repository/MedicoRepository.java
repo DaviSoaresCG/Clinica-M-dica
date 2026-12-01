@@ -19,6 +19,20 @@ public class MedicoRepository {
         return query.getResultList();
     }
 
+    public List<Medico> buscar(String termo) {
+        if (termo == null || termo.isBlank()) {
+            return medicoList();
+        }
+        String filtro = "%" + termo.trim().toLowerCase() + "%";
+        return em.createQuery(
+                        "select m from Medico m where lower(m.nome) like :filtro "
+                                + "or lower(m.crm) like :filtro "
+                                + "order by m.nome asc",
+                        Medico.class)
+                .setParameter("filtro", filtro)
+                .getResultList();
+    }
+
     public void save(Medico medico) {
         em.persist(medico);
     }

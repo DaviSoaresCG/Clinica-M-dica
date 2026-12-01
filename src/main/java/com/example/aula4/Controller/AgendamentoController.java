@@ -7,10 +7,13 @@ import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.StatusAgenda;
 import com.example.aula4.Model.StatusAgendamento;
 import com.example.aula4.Model.Usuario;
+import com.example.aula4.Repository.MedicoRepository;
 import com.example.aula4.Repository.PacienteRepository;
 import com.example.aula4.Repository.UsuarioRepository;
 import com.example.aula4.Service.AgendaService;
 import com.example.aula4.Service.AgendamentoService;
+import com.example.aula4.Service.ValorConsultaMedicoService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 
@@ -31,35 +35,61 @@ public class AgendamentoController {
 
     private final AgendamentoService agendamentoService;
     private final AgendaService agendaService;
+    private final ValorConsultaMedicoService valorConsultaMedicoService;
     private final PacienteRepository pacienteRepository;
+    private final MedicoRepository medicoRepository;
     private final UsuarioRepository usuarioRepository;
 
     public AgendamentoController(AgendamentoService agendamentoService,
                                  AgendaService agendaService,
+                                 ValorConsultaMedicoService valorConsultaMedicoService,
                                  PacienteRepository pacienteRepository,
+                                 MedicoRepository medicoRepository,
                                  UsuarioRepository usuarioRepository) {
         this.agendamentoService = agendamentoService;
         this.agendaService = agendaService;
+        this.valorConsultaMedicoService = valorConsultaMedicoService;
         this.pacienteRepository = pacienteRepository;
+        this.medicoRepository = medicoRepository;
         this.usuarioRepository = usuarioRepository;
     }
 
     @GetMapping("/list")
-    public String list(Authentication authentication, Model model) {
+    public String list(@RequestParam(name = "medicoId", required = false) Long medicoId,
+                       @RequestParam(name = "pacienteId", required = false) Long pacienteId,
+                       @RequestParam(name = "data", required = false)
+                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
+                       @RequestParam(name = "status", required = false) StatusAgendamento status,
+                       Authentication authentication,
+                       Model model) {
         List<Agendamento> agendamentos;
-        if (ehAdminOuSecretaria(authentication)) {
-            agendamentos = agendamentoService.listarTodos();
+        boolean ehGestao = ehAdminOuSecretaria(authentication);
+        boolean podeFiltrarMedico = true;
+
+        if (ehGestao) {
+            agendamentos = agendamentoService.filtrar(medicoId, pacienteId, data, status);
+            model.addAttribute("pacientes", pacienteRepository.pacienteList());
         } else {
             Usuario usuario = buscarUsuarioLogado(authentication);
             if (usuario != null && usuario.getPessoa() instanceof Paciente paciente) {
-                agendamentos = agendamentoService.listarPorPaciente(paciente.getId());
+                agendamentos = agendamentoService.filtrar(medicoId, paciente.getId(), data, status);
             } else if (usuario != null && usuario.getPessoa() instanceof Medico medico) {
-                agendamentos = agendamentoService.listarPorMedico(medico.getId());
+                podeFiltrarMedico = false;
+                agendamentos = agendamentoService.filtrar(medico.getId(), null, data, status);
             } else {
                 agendamentos = Collections.emptyList();
             }
         }
+
         model.addAttribute("agendamentos", agendamentos);
+        model.addAttribute("medicos", medicoRepository.medicoList());
+        model.addAttribute("medicoFiltroId", medicoId);
+        model.addAttribute("pacienteFiltroId", pacienteId);
+        model.addAttribute("dataFiltro", data);
+        model.addAttribute("statusFiltro", status);
+        model.addAttribute("statusList", StatusAgendamento.values());
+        model.addAttribute("podeFiltrarPaciente", ehGestao);
+        model.addAttribute("podeFiltrarMedico", podeFiltrarMedico);
         return "agendamento/list";
     }
 
@@ -131,8 +161,10 @@ public class AgendamentoController {
             return "redirect:/agendamentos/list";
         }
 
+        BigDecimal valorVigente = valorConsultaMedicoService.obterValorVigente(
+                agendamento.getAgenda().getMedico().getId());
         model.addAttribute("agendamento", agendamento);
-        model.addAttribute("valorPadrao", AgendamentoService.VALOR_PADRAO_CONSULTA);
+        model.addAttribute("valorPadrao", valorVigente);
         return "agendamento/confirmar";
     }
 

@@ -37,6 +37,37 @@
         </div>
     </div>
 
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-3">
+            <form th:action="@{/agendas/disponiveis}" method="get" class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label for="filtroMedicoDisp" class="form-label small fw-semibold mb-1">Médico</label>
+                    <select id="filtroMedicoDisp" name="medicoId" class="form-select form-select-sm">
+                        <option value="">Todos os médicos</option>
+                        <option th:each="med : ${medicos}"
+                                th:value="${med.id}"
+                                th:selected="${medicoFiltroId != null and medicoFiltroId == med.id}"
+                                th:text="${med.nome + ' (CRM: ' + med.crm + ')'}">
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="filtroDataDisp" class="form-label small fw-semibold mb-1">Data</label>
+                    <input type="date" id="filtroDataDisp" name="data" class="form-control form-control-sm"
+                           th:value="${dataFiltro}">
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-search me-1"></i> Filtrar
+                    </button>
+                    <a th:href="@{/agendas/disponiveis}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-x-lg me-1"></i> Limpar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card shadow-sm border-0">
         <div class="card-body p-0">
             <div class="table-responsive">

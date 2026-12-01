@@ -28,7 +28,8 @@ public class SecurityConfiguration {
                                 "/pacientes/edit/**",
                                 "/pacientes/update"
                         ).hasAnyRole("ADMIN", "SECRETARIA")
-                        .requestMatchers("/pacientes/historico/**").hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
+                        .requestMatchers("/pacientes/historico/**", "/pacientes/meu-historico").authenticated()
+                        .requestMatchers("/valores/**").hasAnyRole("ADMIN", "SECRETARIA")
                         .requestMatchers(
                                 "/medicos/form",
                                 "/medicos/save",
