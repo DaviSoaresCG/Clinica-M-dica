@@ -19,6 +19,21 @@ public class PacienteRepository {
         return query.getResultList();
     }
 
+    public List<Paciente> buscar(String termo) {
+        if (termo == null || termo.isBlank()) {
+            return pacienteList();
+        }
+        String filtro = "%" + termo.trim().toLowerCase() + "%";
+        return em.createQuery(
+                        "select p from Paciente p where lower(p.nome) like :filtro "
+                                + "or lower(p.cpf) like :filtro "
+                                + "or lower(coalesce(p.convenio, '')) like :filtro "
+                                + "order by p.nome asc",
+                        Paciente.class)
+                .setParameter("filtro", filtro)
+                .getResultList();
+    }
+
     public void save(Paciente paciente) {
         em.persist(paciente);
     }

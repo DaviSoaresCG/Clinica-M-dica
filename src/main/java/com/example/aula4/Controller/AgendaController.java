@@ -1,6 +1,7 @@
 package com.example.aula4.Controller;
 
 import com.example.aula4.Model.Medico;
+import com.example.aula4.Model.StatusAgenda;
 import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.MedicoRepository;
 import com.example.aula4.Repository.UsuarioRepository;
@@ -39,20 +40,35 @@ public class AgendaController {
     }
 
     @GetMapping("/disponiveis")
-    public String disponiveis(Model model) {
-        model.addAttribute("agendas", agendaService.listarDisponiveis());
+    public String disponiveis(@RequestParam(name = "medicoId", required = false) Long medicoId,
+                              @RequestParam(name = "data", required = false)
+                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
+                              Model model) {
+        model.addAttribute("agendas", agendaService.filtrar(medicoId, data, StatusAgenda.DISPONIVEL));
+        model.addAttribute("medicos", medicoRepository.medicoList());
+        model.addAttribute("medicoFiltroId", medicoId);
+        model.addAttribute("dataFiltro", data);
         return "agenda/disponiveis";
     }
 
     @GetMapping("/list")
-    public String list(Authentication authentication, Model model) {
+    public String list(@RequestParam(name = "medicoId", required = false) Long medicoId,
+                       @RequestParam(name = "data", required = false)
+                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
+                       @RequestParam(name = "status", required = false) StatusAgenda status,
+                       Authentication authentication,
+                       Model model) {
         Medico medicoLogado = obterMedicoLogadoSeRestrito(authentication);
-        if (medicoLogado != null) {
-            model.addAttribute("agendas", agendaService.listarPorMedico(medicoLogado.getId()));
-        } else {
-            model.addAttribute("agendas", agendaService.listarTodas());
-        }
+        Long medicoAlvoId = medicoLogado != null ? medicoLogado.getId() : medicoId;
+
+        model.addAttribute("agendas", agendaService.filtrar(medicoAlvoId, data, status));
         model.addAttribute("agendasRealizadasIds", agendamentoService.listarIdsAgendasRealizadas());
+        model.addAttribute("medicos", medicoRepository.medicoList());
+        model.addAttribute("medicoFiltroId", medicoAlvoId);
+        model.addAttribute("somenteProprioMedico", medicoLogado != null);
+        model.addAttribute("dataFiltro", data);
+        model.addAttribute("statusFiltro", status);
+        model.addAttribute("statusList", StatusAgenda.values());
         return "agenda/list";
     }
 

@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 
 import java.io.Serializable;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "tb_agendamento")
@@ -87,5 +88,9 @@ public class Agendamento implements Serializable {
 
     public void setConsulta(Consulta consulta) {
         this.consulta = consulta;
+    }
+
+    public boolean isDiaDoAgendamento() {
+        return agenda != null && agenda.getData() != null && agenda.getData().equals(LocalDate.now());
     }
 }

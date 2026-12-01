@@ -27,12 +27,12 @@
                     <div th:if="${consulta.id == null}">
                         <div class="alert alert-info small mb-4">
                             <i class="bi bi-info-circle-fill me-1"></i>
-                            Pela regra da clínica, uma <strong>Consulta</strong> somente é registrada após a confirmação de presença de um <strong>Agendamento</strong> pendente.
+                            Pela regra da clínica, uma <strong>Consulta</strong> somente é registrada no <strong>dia do agendamento</strong>, após a confirmação de presença de um <strong>Agendamento</strong> pendente para hoje.
                         </div>
 
                         <div th:if="${#lists.isEmpty(agendamentosPendentes)}" class="text-center py-4">
                             <i class="bi bi-calendar-x fs-1 text-muted d-block mb-2"></i>
-                            <p class="text-muted mb-3">Não há agendamentos aguardando confirmação de presença no momento.</p>
+                            <p class="text-muted mb-3">Não há agendamentos marcados para hoje aguardando confirmação de presença.</p>
                             <div class="d-flex justify-content-center gap-2">
                                 <a th:href="@{/agendas/disponiveis}" class="btn btn-primary">
                                     <i class="bi bi-clock me-1"></i> Ver Horários Disponíveis
@@ -51,25 +51,28 @@
                                     </label>
                                     <div class="input-group">
                                         <span class="input-group-text"><i class="bi bi-journal-check"></i></span>
-                                        <select id="agendamentoId" name="agendamentoId" class="form-select" required>
+                                        <select id="agendamentoId" name="agendamentoId" class="form-select" required
+                                                onchange="const opt = this.options[this.selectedIndex]; if (opt && opt.dataset.valor) { document.getElementById('value').value = opt.dataset.valor; }">
                                             <option value="">Selecione um agendamento...</option>
                                             <option th:each="ag : ${agendamentosPendentes}"
                                                     th:value="${ag.id}"
+                                                    th:attr="data-valor=${valoresVigentes != null and valoresVigentes.containsKey(ag.agenda.medico.id) ? valoresVigentes.get(ag.agenda.medico.id) : valorPadrao}"
                                                     th:selected="${agendamentoSelecionadoId != null and agendamentoSelecionadoId == ag.id}"
-                                                    th:text="${#temporals.format(ag.agenda.data, 'dd/MM/yyyy') + ' às ' + #temporals.format(ag.agenda.horario, 'HH:mm') + ' — ' + ag.agenda.medico.nome + ' — Paciente: ' + ag.paciente.nome}">
+                                                    th:text="${#temporals.format(ag.agenda.data, 'dd/MM/yyyy') + ' às ' + #temporals.format(ag.agenda.horario, 'HH:mm') + ' — ' + ag.agenda.medico.nome + ' — Paciente: ' + ag.paciente.nome + ' (Valor vigente: R$ ' + (valoresVigentes != null and valoresVigentes.containsKey(ag.agenda.medico.id) ? valoresVigentes.get(ag.agenda.medico.id) : valorPadrao) + ')'}">
                                             </option>
                                         </select>
                                     </div>
-                                    <div class="form-text">A data, o horário, o médico e o paciente serão vinculados automaticamente a partir do agendamento selecionado.</div>
+                                    <div class="form-text">A data, o horário, o médico, o paciente e o valor vigente são preenchidos automaticamente a partir do agendamento selecionado.</div>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="value" class="form-label fw-semibold">Valor da Consulta (R$) <span class="text-danger">*</span></label>
+                                    <label for="value" class="form-label fw-semibold">Valor da Consulta (R$)</label>
                                     <div class="input-group">
                                         <span class="input-group-text">R$</span>
                                         <input type="number" step="0.01" min="0.01" class="form-control" id="value" name="value"
-                                               th:value="${valorPadrao}" required>
+                                               th:value="${valorPadrao}">
                                     </div>
+                                    <div class="form-text">Deixe em branco ou mantenha o valor preenchido para usar o valor vigente do médico.</div>
                                 </div>
 
                                 <div class="col-12">

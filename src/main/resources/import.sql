@@ -24,6 +24,10 @@ INSERT INTO tb_pessoa (tipo_pessoa, razao_social, cnpj, email, telefone) VALUES 
 INSERT INTO tb_consulta (date, value, observation, medico_id, paciente_id) VALUES ('2026-09-15 14:30:00', 250.00, 'Consulta de rotina', 1, 3);
 INSERT INTO tb_consulta (date, value, observation, medico_id, paciente_id) VALUES ('2026-09-16 10:00:00', 300.00, 'Retorno pós-exames', 2, 4);
 
+INSERT INTO tb_agenda (medico_id, data, horario, status) VALUES (1, CURRENT_DATE, '10:00:00', 'DISPONIVEL');
 INSERT INTO tb_agenda (medico_id, data, horario, status) VALUES (1, '2026-12-10', '09:00:00', 'DISPONIVEL');
-INSERT INTO tb_agenda (medico_id, data, horario, status) VALUES (1, '2026-12-10', '10:00:00', 'DISPONIVEL');
 INSERT INTO tb_agenda (medico_id, data, horario, status) VALUES (2, '2026-12-11', '14:00:00', 'DISPONIVEL');
+
+INSERT INTO tb_valor_consulta_medico (medico_id, valor, data_inicio_vigencia, data_fim_vigencia) VALUES (1, 220.00, '2026-01-01 00:00:00', '2026-06-30 23:59:59');
+INSERT INTO tb_valor_consulta_medico (medico_id, valor, data_inicio_vigencia, data_fim_vigencia) VALUES (1, 280.00, '2026-07-01 00:00:00', NULL);
+INSERT INTO tb_valor_consulta_medico (medico_id, valor, data_inicio_vigencia, data_fim_vigencia) VALUES (2, 350.00, '2026-01-01 00:00:00', NULL);
