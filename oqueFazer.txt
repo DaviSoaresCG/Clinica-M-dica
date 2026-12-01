@@ -1,1 +1,1 @@
-melhorar a validação de acesso (paciente só pode ver coisas dele, assim como medicos)
+melhorar a validação de acesso (paciente só pode ver coisas dele, assim como medicos)s
