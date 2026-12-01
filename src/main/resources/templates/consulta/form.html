@@ -27,12 +27,12 @@
                     <div th:if="${consulta.id == null}">
                         <div class="alert alert-info small mb-4">
                             <i class="bi bi-info-circle-fill me-1"></i>
-                            Pela regra da clínica, uma <strong>Consulta</strong> somente é registrada após a confirmação de presença de um <strong>Agendamento</strong> pendente.
+                            Pela regra da clínica, uma <strong>Consulta</strong> somente é registrada no <strong>dia do agendamento</strong>, após a confirmação de presença de um <strong>Agendamento</strong> pendente para hoje.
                         </div>
 
                         <div th:if="${#lists.isEmpty(agendamentosPendentes)}" class="text-center py-4">
                             <i class="bi bi-calendar-x fs-1 text-muted d-block mb-2"></i>
-                            <p class="text-muted mb-3">Não há agendamentos aguardando confirmação de presença no momento.</p>
+                            <p class="text-muted mb-3">Não há agendamentos marcados para hoje aguardando confirmação de presença.</p>
                             <div class="d-flex justify-content-center gap-2">
                                 <a th:href="@{/agendas/disponiveis}" class="btn btn-primary">
                                     <i class="bi bi-clock me-1"></i> Ver Horários Disponíveis

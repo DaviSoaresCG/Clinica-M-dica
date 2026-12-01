@@ -26,6 +26,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 
@@ -158,6 +159,12 @@ public class AgendamentoController {
         }
         if (agendamento.getStatus() != StatusAgendamento.AGENDADO) {
             attributes.addFlashAttribute("erro", "Somente agendamentos com status AGENDADO podem ter presença confirmada.");
+            return "redirect:/agendamentos/list";
+        }
+        if (!agendamento.isDiaDoAgendamento()) {
+            String dataAgendada = agendamento.getAgenda().getData().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            attributes.addFlashAttribute("erro",
+                    "A confirmação de presença só pode ser realizada no dia do agendamento (" + dataAgendada + ").");
             return "redirect:/agendamentos/list";
         }
 
