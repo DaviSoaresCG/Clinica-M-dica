@@ -34,9 +34,8 @@ public class SecurityConfiguration {
                                 "/medicos/save",
                                 "/medicos/edit/**",
                                 "/medicos/update",
-                                "/medicos/remove/**",
-                                "/medicos/list"
-                        ).hasRole("ADMIN")
+                                "/medicos/remove/**"
+                                ).hasRole("ADMIN")
                         .requestMatchers("/medicos/historico/**").hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
                         .requestMatchers(
                                 "/consultas/form",
