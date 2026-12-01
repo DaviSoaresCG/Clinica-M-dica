@@ -51,6 +51,14 @@ public class AgendamentoService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Set<Long> listarIdsAgendasRealizadas() {
+        return agendamentoRepository.findByStatusOrderByAgendaDataAscAgendaHorarioAsc(StatusAgendamento.REALIZADO)
+                .stream()
+                .map(ag -> ag.getAgenda().getId())
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    @Transactional(readOnly = true)
     public List<Agendamento> listarPorPaciente(Long pacienteId) {
         return agendamentoRepository.findByPacienteIdOrderByAgendaDataAscAgendaHorarioAsc(pacienteId);
     }

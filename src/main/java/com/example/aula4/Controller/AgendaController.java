@@ -5,6 +5,7 @@ import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.MedicoRepository;
 import com.example.aula4.Repository.UsuarioRepository;
 import com.example.aula4.Service.AgendaService;
+import com.example.aula4.Service.AgendamentoService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -23,13 +24,16 @@ import java.time.LocalTime;
 public class AgendaController {
 
     private final AgendaService agendaService;
+    private final AgendamentoService agendamentoService;
     private final MedicoRepository medicoRepository;
     private final UsuarioRepository usuarioRepository;
 
     public AgendaController(AgendaService agendaService,
+                            AgendamentoService agendamentoService,
                             MedicoRepository medicoRepository,
                             UsuarioRepository usuarioRepository) {
         this.agendaService = agendaService;
+        this.agendamentoService = agendamentoService;
         this.medicoRepository = medicoRepository;
         this.usuarioRepository = usuarioRepository;
     }
@@ -48,6 +52,7 @@ public class AgendaController {
         } else {
             model.addAttribute("agendas", agendaService.listarTodas());
         }
+        model.addAttribute("agendasRealizadasIds", agendamentoService.listarIdsAgendasRealizadas());
         return "agenda/list";
     }
 

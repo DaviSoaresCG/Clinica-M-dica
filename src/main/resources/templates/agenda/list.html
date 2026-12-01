@@ -60,9 +60,11 @@
                         <td th:text="${#temporals.format(a.data, 'dd/MM/yyyy')}"></td>
                         <td th:text="${#temporals.format(a.horario, 'HH:mm')}"></td>
                         <td>
-                            <span class="badge"
-                                  th:classappend="${a.status.name() == 'DISPONIVEL'} ? 'bg-success' : 'bg-warning text-dark'"
-                                  th:text="${a.status}"></span>
+                            <span th:if="${a.status.name() == 'DISPONIVEL'}" class="badge bg-success">DISPONIVEL</span>
+                            <span th:if="${a.status.name() != 'DISPONIVEL' and agendasRealizadasIds != null and agendasRealizadasIds.contains(a.id)}"
+                                  class="badge bg-info text-dark">CONSULTA REALIZADA</span>
+                            <span th:if="${a.status.name() != 'DISPONIVEL' and (agendasRealizadasIds == null or !agendasRealizadasIds.contains(a.id))}"
+                                  class="badge bg-warning text-dark">AGENDADO</span>
                         </td>
                         <td sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')" class="text-center pe-3">
                             <a th:if="${a.status.name() == 'DISPONIVEL'}"
@@ -70,7 +72,16 @@
                                class="btn btn-outline-primary btn-sm">
                                 <i class="bi bi-calendar-check me-1"></i> Agendar
                             </a>
-                            <span th:if="${a.status.name() != 'DISPONIVEL'}" class="text-muted small">Reservado</span>
+                            <a th:if="${a.status.name() != 'DISPONIVEL' and agendasRealizadasIds != null and agendasRealizadasIds.contains(a.id)}"
+                               th:href="@{/consultas/list}"
+                               class="btn btn-outline-success btn-sm">
+                                <i class="bi bi-file-earmark-medical me-1"></i> Ver Consulta
+                            </a>
+                            <a th:if="${a.status.name() != 'DISPONIVEL' and (agendasRealizadasIds == null or !agendasRealizadasIds.contains(a.id))}"
+                               th:href="@{/agendamentos/list}"
+                               class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-journal-check me-1"></i> Aguardando Confirmação
+                            </a>
                         </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(agendas)}">

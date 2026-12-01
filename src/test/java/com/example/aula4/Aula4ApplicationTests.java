@@ -763,6 +763,11 @@ class Aula4ApplicationTests {
         assertEquals(StatusAgendamento.REALIZADO, agendamentoConfirmado.getStatus());
         assertEquals(consultasAntes + 1, consultaRepository.consultaList().size());
 
+        // Em /agendas/list, o horário já confirmado aparece como CONSULTA REALIZADA
+        mockMvc.perform(get("/agendas/list").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("CONSULTA REALIZADA")));
+
         Consulta consultaRegistrada = consultaRepository.consultaList().stream()
                 .filter(c -> c.getAgendamento() != null && c.getAgendamento().getId().equals(agendamento.getId()))
                 .findFirst()
