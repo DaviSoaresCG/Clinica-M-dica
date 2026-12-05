@@ -30,14 +30,14 @@ public class SecurityConfiguration {
                         ).hasAnyRole("ADMIN", "SECRETARIA")
                         .requestMatchers("/pacientes/historico/**", "/pacientes/meu-historico").authenticated()
                         .requestMatchers("/valores/**").hasAnyRole("ADMIN", "SECRETARIA")
-                        .requestMatchers("/medicos/list").hasAnyRole("ADMIN", "SECRETARIA")
+                        .requestMatchers("/medicos/remove/**").hasRole("ADMIN")
                         .requestMatchers(
+                                "/medicos/list",
                                 "/medicos/form",
                                 "/medicos/save",
                                 "/medicos/edit/**",
-                                "/medicos/update",
-                                "/medicos/remove/**"
-                        ).hasRole("ADMIN")
+                                "/medicos/update"
+                        ).hasAnyRole("ADMIN", "SECRETARIA")
                         .requestMatchers("/medicos/historico/**", "/medicos/meu-historico")
                         .hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
                         .requestMatchers(

@@ -30,7 +30,7 @@
                         <ul class="dropdown-menu shadow-sm">
                             <li sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"><a class="dropdown-item" th:href="@{/medicos/list}"><i class="bi bi-list-ul me-2 text-primary"></i>Lista de Médicos</a></li>
                             <li sec:authorize="hasRole('MEDICO')"><a class="dropdown-item" th:href="@{/medicos/meu-historico}"><i class="bi bi-person-vcard me-2 text-info"></i>Minha Ficha</a></li>
-                            <li sec:authorize="hasRole('ADMIN')"><a class="dropdown-item" th:href="@{/medicos/form}"><i class="bi bi-person-plus me-2 text-success"></i>Novo Médico</a></li>
+                            <li sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"><a class="dropdown-item" th:href="@{/medicos/form}"><i class="bi bi-person-plus me-2 text-success"></i>Novo Médico</a></li>
                             <li sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"><hr class="dropdown-divider"></li>
                             <li sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"><a class="dropdown-item" th:href="@{/valores/list}"><i class="bi bi-cash-coin me-2 text-success"></i>Valores de Consulta</a></li>
                         </ul>

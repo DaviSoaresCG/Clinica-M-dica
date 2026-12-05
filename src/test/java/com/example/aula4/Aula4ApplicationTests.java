@@ -258,13 +258,15 @@ class Aula4ApplicationTests {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/medicos/list"))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/form"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/edit/1"))
+                .andExpect(status().isOk());
         mockMvc.perform(get("/medicos/historico/1"))
                 .andExpect(status().isOk());
 
-        // NÃO pode remover pacientes nem gerenciar médicos
+        // NÃO pode remover pacientes nem médicos (exclusivo ADMIN)
         mockMvc.perform(get("/pacientes/remove/4"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/medicos/form"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/medicos/remove/2"))
                 .andExpect(status().isForbidden());
@@ -1613,15 +1615,15 @@ class Aula4ApplicationTests {
         assertTrue(htmlAdmin.indexOf("10:15") < htmlAdmin.indexOf("14:20"));
         assertTrue(htmlAdmin.indexOf("Consulta recente Maria Roberto") < htmlAdmin.indexOf("Primeira consulta Roberto"));
 
-        // SECRETARIA acessa ficha do médico: vê valores, lista filtrada e ações de agendamento, mas NÃO Editar Cadastro
+        // SECRETARIA acessa ficha do médico: vê editar cadastro, valores, lista filtrada e ações de agendamento
         mockMvc.perform(get("/medicos/historico/" + roberto.getId())
                         .with(user("secretaria").roles("SECRETARIA")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Dr. Roberto Ficha")))
+                .andExpect(content().string(containsString("/medicos/edit/" + roberto.getId())))
                 .andExpect(content().string(containsString("/valores/list?medicoId=" + roberto.getId())))
                 .andExpect(content().string(containsString("/consultas/list?medicoId=" + roberto.getId())))
-                .andExpect(content().string(containsString("Cancelar")))
-                .andExpect(content().string(not(containsString("Editar Cadastro"))));
+                .andExpect(content().string(containsString("Cancelar")));
 
         // MEDICO acessa /medicos/meu-historico -> redireciona para própria ficha
         var loginRoberto = mockMvc.perform(formLogin("/login").user("robertoficha").password("123"))
@@ -1668,7 +1670,22 @@ class Aula4ApplicationTests {
         mockMvc.perform(get("/medicos/list").with(user("secretaria").roles("SECRETARIA")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Ver Ficha")))
+                .andExpect(content().string(containsString("Novo Médico")))
                 .andExpect(content().string(not(containsString("Ver Histórico"))));
+
+        // SECRETARIA consegue cadastrar novo médico via POST /medicos/save
+        mockMvc.perform(post("/medicos/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("nome", "Dra. Helena Secretaria")
+                        .param("cpf", "12121212121")
+                        .param("crm", "445566")
+                        .param("email", "helena.sec@medicina.com")
+                        .param("telefone", "63994445566")
+                        .param("usuario.login", "helenasec")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/medicos/list"));
     }
 
     @Test

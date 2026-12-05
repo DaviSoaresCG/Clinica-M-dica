@@ -16,7 +16,7 @@
             <p class="text-muted small mb-0">Visão consolidada de cadastro, tarifa vigente, próximos agendamentos e atendimentos</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a sec:authorize="hasRole('ADMIN')"
+            <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"
                th:href="@{/medicos/edit/{id}(id=${medico.id})}"
                class="btn btn-outline-warning btn-sm shadow-sm">
                 <i class="bi bi-pencil-square me-1"></i> Editar Cadastro
