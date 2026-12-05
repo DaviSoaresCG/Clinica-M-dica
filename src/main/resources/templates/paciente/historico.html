@@ -16,7 +16,7 @@
         <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')" th:href="@{/pacientes/list}" class="btn btn-outline-secondary shadow-sm">
             <i class="bi bi-arrow-left me-1"></i> Voltar para Lista
         </a>
-        <a sec:authorize="hasRole('PACIENTE')" th:href="@{/consultas/list}" class="btn btn-outline-secondary shadow-sm">
+        <a sec:authorize="hasAnyRole('PACIENTE', 'MEDICO')" th:href="@{/consultas/list}" class="btn btn-outline-secondary shadow-sm">
             <i class="bi bi-arrow-left me-1"></i> Minhas Consultas
         </a>
     </div>

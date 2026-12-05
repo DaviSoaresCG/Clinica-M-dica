@@ -3,8 +3,11 @@ package com.example.aula4.Controller;
 import com.example.aula4.Model.Medico;
 import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.MedicoRepository;
+import com.example.aula4.Security.SegurancaService;
 import com.example.aula4.Service.UsuarioService;
 import jakarta.validation.Valid;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.BindingResult;
@@ -24,10 +27,14 @@ public class MedicoController {
 
     private final MedicoRepository repository;
     private final UsuarioService usuarioService;
+    private final SegurancaService segurancaService;
 
-    public MedicoController(MedicoRepository repository, UsuarioService usuarioService) {
+    public MedicoController(MedicoRepository repository,
+                            UsuarioService usuarioService,
+                            SegurancaService segurancaService) {
         this.repository = repository;
         this.usuarioService = usuarioService;
+        this.segurancaService = segurancaService;
     }
 
     @GetMapping("/list")
@@ -91,8 +98,22 @@ public class MedicoController {
         return new ModelAndView("redirect:/medicos/list");
     }
 
+    @GetMapping("/meu-historico")
+    public String meuHistorico(Authentication authentication) {
+        return segurancaService.obterMedicoLogado(authentication)
+                .map(medico -> "redirect:/medicos/historico/" + medico.getId())
+                .orElse("redirect:/consultas/list");
+    }
+
     @GetMapping("/historico/{id}")
-    public ModelAndView historico(@PathVariable("id") Long id) {
+    public ModelAndView historico(@PathVariable("id") Long id, Authentication authentication) {
+        if (!segurancaService.ehAdminOuSecretaria(authentication)) {
+            Medico medicoLogado = segurancaService.obterMedicoLogado(authentication).orElse(null);
+            if (medicoLogado == null || !medicoLogado.getId().equals(id)) {
+                throw new AccessDeniedException("Você só pode acessar o seu próprio histórico de consultas.");
+            }
+        }
+
         ModelAndView mv = new ModelAndView("medico/historico");
         Medico medico = repository.medico(id);
         mv.addObject("medico", medico);

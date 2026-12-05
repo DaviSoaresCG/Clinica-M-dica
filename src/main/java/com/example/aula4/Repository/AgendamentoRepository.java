@@ -23,6 +23,8 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
 
     boolean existsByAgendaIdAndStatus(Long agendaId, StatusAgendamento status);
 
+    boolean existsByAgendaMedicoIdAndPacienteIdAndStatusNot(Long medicoId, Long pacienteId, StatusAgendamento status);
+
     @Query("""
             select ag from Agendamento ag
             where (:medicoId is null or ag.agenda.medico.id = :medicoId)

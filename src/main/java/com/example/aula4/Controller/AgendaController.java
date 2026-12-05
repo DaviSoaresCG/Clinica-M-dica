@@ -1,13 +1,14 @@
 package com.example.aula4.Controller;
 
+import com.example.aula4.Model.Agenda;
 import com.example.aula4.Model.Medico;
 import com.example.aula4.Model.StatusAgenda;
-import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.MedicoRepository;
-import com.example.aula4.Repository.UsuarioRepository;
+import com.example.aula4.Security.SegurancaService;
 import com.example.aula4.Service.AgendaService;
 import com.example.aula4.Service.AgendamentoService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -19,6 +20,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collections;
+import java.util.List;
 
 @Controller
 @RequestMapping("/agendas")
@@ -27,26 +30,31 @@ public class AgendaController {
     private final AgendaService agendaService;
     private final AgendamentoService agendamentoService;
     private final MedicoRepository medicoRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final SegurancaService segurancaService;
 
     public AgendaController(AgendaService agendaService,
                             AgendamentoService agendamentoService,
                             MedicoRepository medicoRepository,
-                            UsuarioRepository usuarioRepository) {
+                            SegurancaService segurancaService) {
         this.agendaService = agendaService;
         this.agendamentoService = agendamentoService;
         this.medicoRepository = medicoRepository;
-        this.usuarioRepository = usuarioRepository;
+        this.segurancaService = segurancaService;
     }
 
     @GetMapping("/disponiveis")
     public String disponiveis(@RequestParam(name = "medicoId", required = false) Long medicoId,
                               @RequestParam(name = "data", required = false)
                               @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
+                              Authentication authentication,
                               Model model) {
-        model.addAttribute("agendas", agendaService.filtrar(medicoId, data, StatusAgenda.DISPONIVEL));
-        model.addAttribute("medicos", medicoRepository.medicoList());
-        model.addAttribute("medicoFiltroId", medicoId);
+        EscopoMedico escopo = resolverEscopoMedico(authentication, medicoId);
+        List<Agenda> agendas = escopo.semVinculoMedico()
+                ? Collections.emptyList()
+                : agendaService.filtrar(escopo.medicoAlvoId(), data, StatusAgenda.DISPONIVEL);
+
+        model.addAttribute("agendas", agendas);
+        preencherFiltroMedico(model, escopo);
         model.addAttribute("dataFiltro", data);
         return "agenda/disponiveis";
     }
@@ -58,14 +66,14 @@ public class AgendaController {
                        @RequestParam(name = "status", required = false) StatusAgenda status,
                        Authentication authentication,
                        Model model) {
-        Medico medicoLogado = obterMedicoLogadoSeRestrito(authentication);
-        Long medicoAlvoId = medicoLogado != null ? medicoLogado.getId() : medicoId;
+        EscopoMedico escopo = resolverEscopoMedico(authentication, medicoId);
+        List<Agenda> agendas = escopo.semVinculoMedico()
+                ? Collections.emptyList()
+                : agendaService.filtrar(escopo.medicoAlvoId(), data, status);
 
-        model.addAttribute("agendas", agendaService.filtrar(medicoAlvoId, data, status));
+        model.addAttribute("agendas", agendas);
         model.addAttribute("agendasRealizadasIds", agendamentoService.listarIdsAgendasRealizadas());
-        model.addAttribute("medicos", medicoRepository.medicoList());
-        model.addAttribute("medicoFiltroId", medicoAlvoId);
-        model.addAttribute("somenteProprioMedico", medicoLogado != null);
+        preencherFiltroMedico(model, escopo);
         model.addAttribute("dataFiltro", data);
         model.addAttribute("statusFiltro", status);
         model.addAttribute("statusList", StatusAgenda.values());
@@ -74,10 +82,10 @@ public class AgendaController {
 
     @GetMapping("/form")
     public String form(Authentication authentication, Model model) {
-        Medico medicoLogado = obterMedicoLogadoSeRestrito(authentication);
+        EscopoMedico escopo = resolverEscopoMedicoParaEscrita(authentication, null);
         model.addAttribute("medicos", medicoRepository.medicoList());
-        model.addAttribute("medicoSelecionadoId", medicoLogado != null ? medicoLogado.getId() : null);
-        model.addAttribute("somenteProprioMedico", medicoLogado != null);
+        model.addAttribute("medicoSelecionadoId", escopo.medicoAlvoId());
+        model.addAttribute("somenteProprioMedico", escopo.somenteProprioMedico());
         return "agenda/form";
     }
 
@@ -90,37 +98,48 @@ public class AgendaController {
                        Authentication authentication,
                        Model model,
                        RedirectAttributes attributes) {
-        Medico medicoLogado = obterMedicoLogadoSeRestrito(authentication);
-        Long medicoAlvoId = medicoLogado != null ? medicoLogado.getId() : medicoId;
+        EscopoMedico escopo = resolverEscopoMedicoParaEscrita(authentication, medicoId);
 
         try {
-            agendaService.cadastrarDisponibilidade(medicoAlvoId, data, horario);
+            agendaService.cadastrarDisponibilidade(escopo.medicoAlvoId(), data, horario);
             attributes.addFlashAttribute("mensagem", "Horário disponível cadastrado na agenda com sucesso.");
             return "redirect:/agendas/list";
         } catch (IllegalArgumentException ex) {
             model.addAttribute("erro", ex.getMessage());
             model.addAttribute("medicos", medicoRepository.medicoList());
-            model.addAttribute("medicoSelecionadoId", medicoAlvoId);
-            model.addAttribute("somenteProprioMedico", medicoLogado != null);
+            model.addAttribute("medicoSelecionadoId", escopo.medicoAlvoId());
+            model.addAttribute("somenteProprioMedico", escopo.somenteProprioMedico());
             model.addAttribute("dataInformada", data);
             model.addAttribute("horarioInformado", horario);
             return "agenda/form";
         }
     }
 
-    private Medico obterMedicoLogadoSeRestrito(Authentication authentication) {
-        if (authentication == null) {
-            return null;
+    private EscopoMedico resolverEscopoMedico(Authentication authentication, Long medicoIdSolicitado) {
+        if (segurancaService.ehMedicoComEscopoRestrito(authentication)) {
+            Medico medicoLogado = segurancaService.obterMedicoLogado(authentication).orElse(null);
+            if (medicoLogado == null) {
+                return new EscopoMedico(null, true, true);
+            }
+            return new EscopoMedico(medicoLogado.getId(), true, false);
         }
-        boolean ehAdminOuSecretaria = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SECRETARIA"));
-        if (ehAdminOuSecretaria) {
-            return null;
+        return new EscopoMedico(medicoIdSolicitado, false, false);
+    }
+
+    private EscopoMedico resolverEscopoMedicoParaEscrita(Authentication authentication, Long medicoIdSolicitado) {
+        EscopoMedico escopo = resolverEscopoMedico(authentication, medicoIdSolicitado);
+        if (escopo.semVinculoMedico()) {
+            throw new AccessDeniedException("Sua conta médica não está vinculada a um cadastro de médico.");
         }
-        Usuario usuario = usuarioRepository.findByLogin(authentication.getName()).orElse(null);
-        if (usuario != null && usuario.getPessoa() instanceof Medico medico) {
-            return medico;
-        }
-        return null;
+        return escopo;
+    }
+
+    private void preencherFiltroMedico(Model model, EscopoMedico escopo) {
+        model.addAttribute("medicos", medicoRepository.medicoList());
+        model.addAttribute("medicoFiltroId", escopo.medicoAlvoId());
+        model.addAttribute("somenteProprioMedico", escopo.somenteProprioMedico());
+    }
+
+    private record EscopoMedico(Long medicoAlvoId, boolean somenteProprioMedico, boolean semVinculoMedico) {
     }
 }
