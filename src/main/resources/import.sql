@@ -3,21 +3,25 @@ INSERT INTO perfil (nome) VALUES ('SECRETARIA');
 INSERT INTO perfil (nome) VALUES ('MEDICO');
 INSERT INTO perfil (nome) VALUES ('PACIENTE');
 
-INSERT INTO usuario (login, password, ativo) VALUES ('admin', '$2a$10$NSHebyYvH.nwRCZUIrY1VeTaiA6tZ6JeNY9nPkW/qPynJcsC.4BYe', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('admin', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
 INSERT INTO usuario (login, password, ativo) VALUES ('secretaria', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
-INSERT INTO usuario (login, password, ativo) VALUES ('medico', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
-INSERT INTO usuario (login, password, ativo) VALUES ('paciente', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('laura', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('carlos', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('davi', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('maria', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
 
 INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (1, 1);
 INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (2, 2);
 INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (3, 3);
-INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (4, 4);
+INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (4, 3);
+INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (5, 4);
+INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (6, 4);
 
 INSERT INTO tb_pessoa (tipo_pessoa, nome, cpf, email, telefone, crm, usuario_id) VALUES ('MEDICO', 'Dra. Laura Alcântara', '11122233344', 'laura@medicina.com', '63991055232', '123456', 3);
-INSERT INTO tb_pessoa (tipo_pessoa, nome, cpf, email, telefone, crm) VALUES ('MEDICO', 'Dr. Carlos Eduardo', '22233344455', 'carlos@medicina.com', '63984001234', '654321');
+INSERT INTO tb_pessoa (tipo_pessoa, nome, cpf, email, telefone, crm, usuario_id) VALUES ('MEDICO', 'Dr. Carlos Eduardo', '22233344455', 'carlos@medicina.com', '63984001234', '654321', 4);
 
-INSERT INTO tb_pessoa (tipo_pessoa, nome, cpf, email, telefone, convenio, usuario_id) VALUES ('PACIENTE', 'Davi Soares', '33344455566', 'davi@email.com', '63992008888', 'Unimed', 4);
-INSERT INTO tb_pessoa (tipo_pessoa, nome, cpf, email, telefone, convenio) VALUES ('PACIENTE', 'Maria Oliveira', '44455566677', 'maria@email.com', '63981112222', 'Bradesco Saúde');
+INSERT INTO tb_pessoa (tipo_pessoa, nome, cpf, email, telefone, convenio, usuario_id) VALUES ('PACIENTE', 'Davi Soares', '33344455566', 'davi@email.com', '63992008888', 'Unimed', 5);
+INSERT INTO tb_pessoa (tipo_pessoa, nome, cpf, email, telefone, convenio, usuario_id) VALUES ('PACIENTE', 'Maria Oliveira', '44455566677', 'maria@email.com', '63981112222', 'Bradesco Saúde', 6);
 
 INSERT INTO tb_pessoa (tipo_pessoa, razao_social, cnpj, email, telefone) VALUES ('PJ', 'Hospital e Maternidade Vida S.A.', '12345678000199', 'contato@hospitalvida.com.br', '6332150000');
 

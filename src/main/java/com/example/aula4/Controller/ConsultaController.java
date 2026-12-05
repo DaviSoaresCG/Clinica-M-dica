@@ -7,7 +7,7 @@ import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.ConsultaRepository;
 import com.example.aula4.Repository.MedicoRepository;
 import com.example.aula4.Repository.PacienteRepository;
-import com.example.aula4.Repository.UsuarioRepository;
+import com.example.aula4.Security.SegurancaService;
 import com.example.aula4.Service.AgendamentoService;
 import com.example.aula4.Service.ValorConsultaMedicoService;
 import jakarta.validation.Valid;
@@ -39,20 +39,20 @@ public class ConsultaController {
     private final ConsultaRepository repository;
     private final MedicoRepository medicoRepository;
     private final PacienteRepository pacienteRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final SegurancaService segurancaService;
     private final AgendamentoService agendamentoService;
     private final ValorConsultaMedicoService valorConsultaMedicoService;
 
     public ConsultaController(ConsultaRepository repository,
                               MedicoRepository medicoRepository,
                               PacienteRepository pacienteRepository,
-                              UsuarioRepository usuarioRepository,
+                              SegurancaService segurancaService,
                               AgendamentoService agendamentoService,
                               ValorConsultaMedicoService valorConsultaMedicoService) {
         this.repository = repository;
         this.medicoRepository = medicoRepository;
         this.pacienteRepository = pacienteRepository;
-        this.usuarioRepository = usuarioRepository;
+        this.segurancaService = segurancaService;
         this.agendamentoService = agendamentoService;
         this.valorConsultaMedicoService = valorConsultaMedicoService;
     }
@@ -189,17 +189,10 @@ public class ConsultaController {
     }
 
     private boolean ehAdminOuSecretaria(Authentication authentication) {
-        if (authentication == null) {
-            return false;
-        }
-        return authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SECRETARIA"));
+        return segurancaService.ehAdminOuSecretaria(authentication);
     }
 
     private Usuario buscarUsuarioLogado(Authentication authentication) {
-        if (authentication == null) {
-            return null;
-        }
-        return usuarioRepository.findByLogin(authentication.getName()).orElse(null);
+        return segurancaService.obterUsuarioLogado(authentication).orElse(null);
     }
 }

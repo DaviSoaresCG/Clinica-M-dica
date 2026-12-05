@@ -90,6 +90,12 @@ public class AgendamentoService {
         return agendamentoRepository.findById(id);
     }
 
+    @Transactional(readOnly = true)
+    public boolean medicoPossuiAgendamentoAtivoComPaciente(Long medicoId, Long pacienteId) {
+        return agendamentoRepository.existsByAgendaMedicoIdAndPacienteIdAndStatusNot(
+                medicoId, pacienteId, StatusAgendamento.CANCELADO);
+    }
+
     @Transactional
     public Agendamento agendar(Long agendaId, Long pacienteId) {
         if (agendaId == null) {
