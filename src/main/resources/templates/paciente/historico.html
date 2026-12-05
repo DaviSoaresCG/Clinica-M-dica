@@ -1,28 +1,53 @@
 <!DOCTYPE html>
-<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/head :: head(~{::title})}">
-    <title>Histórico do Paciente - Consultório Vida</title>
+    <title>Ficha do Paciente - Consultório Vida</title>
 </head>
 <body>
 <main class="container my-4 flex-grow-1">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
             <h2 class="h3 mb-1 text-primary fw-bold">
-                <i class="bi bi-clock-history me-2"></i>Histórico do Paciente
+                <i class="bi bi-person-vcard me-2"></i>Ficha do Paciente
             </h2>
-            <p class="text-muted small mb-0">Registro de consultas e atendimentos do paciente</p>
+            <p class="text-muted small mb-0">Visão consolidada de cadastro, próximos agendamentos e histórico de consultas</p>
         </div>
-        <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')" th:href="@{/pacientes/list}" class="btn btn-outline-secondary shadow-sm">
-            <i class="bi bi-arrow-left me-1"></i> Voltar para Lista
-        </a>
-        <a sec:authorize="hasAnyRole('PACIENTE', 'MEDICO')" th:href="@{/consultas/list}" class="btn btn-outline-secondary shadow-sm">
-            <i class="bi bi-arrow-left me-1"></i> Minhas Consultas
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"
+               th:href="@{/pacientes/edit/{id}(id=${paciente.id})}"
+               class="btn btn-outline-warning btn-sm shadow-sm">
+                <i class="bi bi-pencil-square me-1"></i> Editar Cadastro
+            </a>
+            <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'PACIENTE')"
+               th:href="@{/agendas/disponiveis}"
+               class="btn btn-primary btn-sm shadow-sm">
+                <i class="bi bi-calendar-plus me-1"></i> Agendar Consulta
+            </a>
+            <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"
+               th:href="@{/pacientes/list}"
+               class="btn btn-outline-secondary btn-sm shadow-sm">
+                <i class="bi bi-arrow-left me-1"></i> Voltar para Lista
+            </a>
+            <a sec:authorize="hasAnyRole('PACIENTE', 'MEDICO')"
+               th:href="@{/consultas/list}"
+               class="btn btn-outline-secondary btn-sm shadow-sm">
+                <i class="bi bi-arrow-left me-1"></i> Minhas Consultas
+            </a>
+        </div>
     </div>
 
-    <!-- Patient Info Card -->
-    <div class="card shadow-sm border-0 mb-4" th:if="${paciente != null}">
+    <div class="alert alert-info d-flex align-items-center shadow-sm mb-4" role="alert" th:if="${ficha.escopoRestritoMedico}">
+        <i class="bi bi-shield-lock-fill fs-5 me-2"></i>
+        <div class="small">
+            Os indicadores, próximos agendamentos e consultas exibidos abaixo referem-se exclusivamente aos atendimentos vinculados a você.
+        </div>
+    </div>
+
+    <!-- Card de identificação do paciente -->
+    <div class="card shadow-sm border-0 mb-4">
         <div class="card-body p-4">
             <div class="row align-items-center">
                 <div class="col-md-7">
@@ -32,7 +57,11 @@
                     </h4>
                     <div class="d-flex flex-wrap gap-3 text-muted small">
                         <span><i class="bi bi-card-heading me-1"></i><strong>CPF:</strong> <span th:text="${paciente.cpf}"></span></span>
-                        <span><i class="bi bi-shield-check me-1"></i><strong>Convênio:</strong> <span class="badge bg-info text-dark" th:text="${paciente.convenio != null and !paciente.convenio.empty ? paciente.convenio : 'Particular'}"></span></span>
+                        <span>
+                            <i class="bi bi-shield-check me-1"></i><strong>Convênio:</strong>
+                            <span class="badge bg-info text-dark"
+                                  th:text="${paciente.convenio != null and !paciente.convenio.empty ? paciente.convenio : 'Particular'}"></span>
+                        </span>
                     </div>
                 </div>
                 <div class="col-md-5 text-md-end mt-3 mt-md-0">
@@ -43,14 +72,112 @@
         </div>
     </div>
 
-    <!-- Consultas Table -->
-    <div class="card shadow-sm border-0" th:if="${consultas != null and !consultas.empty}">
-        <div class="card-header bg-white py-3 border-bottom">
-            <h5 class="card-title mb-0 fw-bold text-dark">
-                <i class="bi bi-calendar-check me-2 text-primary"></i>Consultas Realizadas / Agendadas
-            </h5>
+    <!-- Indicadores consolidados -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1"><i class="bi bi-calendar-check text-primary me-1"></i>Consultas realizadas</div>
+                    <div class="h4 fw-bold text-dark mb-0" th:text="${ficha.totalConsultas}">0</div>
+                </div>
+            </div>
         </div>
-        <div class="card-body p-0">
+        <div class="col-6 col-lg">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1"><i class="bi bi-cash-coin text-success me-1"></i>Total em consultas</div>
+                    <div class="h4 fw-bold text-success mb-0" th:text="${'R$ ' + ficha.valorTotalConsultas}">R$ 0.00</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1"><i class="bi bi-clock-history text-warning me-1"></i>Agendamentos pendentes</div>
+                    <div class="h4 fw-bold text-dark mb-0" th:text="${ficha.totalAgendamentosPendentes}">0</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1"><i class="bi bi-calendar2-check text-secondary me-1"></i>Última consulta</div>
+                    <div class="fw-bold text-dark mb-0"
+                         th:text="${ficha.ultimaConsulta != null ? #temporals.format(ficha.ultimaConsulta, 'dd/MM/yyyy HH:mm') : '—'}">—</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-1"><i class="bi bi-calendar-event text-info me-1"></i>Próximo agendamento</div>
+                    <div class="fw-bold text-dark mb-0"
+                         th:text="${ficha.proximoAgendamento != null ? #temporals.format(ficha.proximoAgendamento, 'dd/MM/yyyy HH:mm') : '—'}">—</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Próximos Agendamentos -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0 fw-bold text-dark">
+                <i class="bi bi-journal-check me-2 text-warning"></i>Próximos Agendamentos
+            </h5>
+            <span class="badge bg-warning text-dark" th:text="${ficha.totalAgendamentosPendentes + ' pendente(s)'}"></span>
+        </div>
+        <div class="card-body p-0" th:if="${!ficha.proximosAgendamentos.empty}">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">ID</th>
+                        <th>Data</th>
+                        <th>Horário</th>
+                        <th>Médico</th>
+                        <th>Situação</th>
+                        <th sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'PACIENTE')" class="text-center pe-3">Ações</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="ag : ${ficha.proximosAgendamentos}">
+                        <td class="ps-3 fw-semibold text-secondary" th:text="${ag.id}"></td>
+                        <td>
+                            <i class="bi bi-calendar3 me-1 text-primary"></i>
+                            <span th:text="${#temporals.format(ag.agenda.data, 'dd/MM/yyyy')}"></span>
+                        </td>
+                        <td th:text="${#temporals.format(ag.agenda.horario, 'HH:mm')}"></td>
+                        <td>
+                            <i class="bi bi-person-badge me-1 text-success"></i>
+                            <span class="fw-semibold" th:text="${ag.agenda.medico.nome}"></span>
+                        </td>
+                        <td><span class="badge bg-warning text-dark" th:text="${ag.status}"></span></td>
+                        <td sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA', 'PACIENTE')" class="text-center pe-3">
+                            <div th:replace="~{fragments/agendamento-acoes :: acoes(${ag}, true)}"></div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-body text-muted small" th:if="${ficha.proximosAgendamentos.empty}">
+            <i class="bi bi-info-circle me-1"></i>Nenhum agendamento pendente para este paciente no momento.
+        </div>
+    </div>
+
+    <!-- Histórico de Consultas -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="card-title mb-0 fw-bold text-dark">
+                <i class="bi bi-calendar-check me-2 text-primary"></i>Histórico de Consultas
+            </h5>
+            <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"
+               th:href="@{/consultas/list(pacienteId=${paciente.id})}"
+               class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-funnel me-1"></i> Ver na Lista de Consultas
+            </a>
+        </div>
+        <div class="card-body p-0" th:if="${!ficha.consultas.empty}">
             <div class="table-responsive">
                 <table class="table table-hover table-striped align-middle mb-0">
                     <thead class="table-light">
@@ -63,32 +190,27 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="c : ${consultas}">
+                    <tr th:each="c : ${ficha.consultas}">
                         <td class="ps-3 fw-semibold text-secondary" th:text="${c.id}"></td>
                         <td>
                             <i class="bi bi-calendar3 me-1 text-primary"></i>
-                            <span th:text="${c.date}"></span>
+                            <span th:text="${c.date != null ? #temporals.format(c.date, 'dd/MM/yyyy HH:mm') : '—'}"></span>
                         </td>
                         <td>
                             <i class="bi bi-person-badge me-1 text-success"></i>
                             <span class="fw-semibold" th:text="${c.medico != null ? c.medico.nome : 'Sem Médico'}"></span>
                         </td>
                         <td class="fw-bold text-success">
-                            <span th:text="${c.value != null ? 'R$ ' + c.value : 'R$ 0.00'}"></span>
+                            <span th:text="${c.value != null ? 'R$ ' + #numbers.formatDecimal(c.value, 1, 2, 'POINT') : 'R$ 0.00'}"></span>
                         </td>
-                        <td class="pe-3 text-muted" th:text="${c.observation != null and !c.observation.empty ? c.observation : '-'}"></td>
+                        <td class="pe-3 text-muted" th:text="${c.observation != null and !c.observation.empty ? c.observation : '—'}"></td>
                     </tr>
                     </tbody>
                 </table>
             </div>
         </div>
-    </div>
-
-    <!-- Empty state -->
-    <div class="alert alert-info d-flex align-items-center shadow-sm" role="alert" th:if="${consultas == null or consultas.empty}">
-        <i class="bi bi-info-circle-fill fs-4 me-3"></i>
-        <div>
-            Nenhuma consulta registrada para este paciente até o momento.
+        <div class="card-body text-muted small" th:if="${ficha.consultas.empty}">
+            <i class="bi bi-info-circle me-1"></i>Nenhuma consulta registrada para este paciente até o momento.
         </div>
     </div>
 

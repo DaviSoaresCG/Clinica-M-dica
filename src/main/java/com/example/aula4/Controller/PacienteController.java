@@ -1,6 +1,5 @@
 package com.example.aula4.Controller;
 
-import com.example.aula4.Model.Consulta;
 import com.example.aula4.Model.Medico;
 import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.Pessoa;
@@ -8,8 +7,10 @@ import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.PacienteRepository;
 import com.example.aula4.Security.SegurancaService;
 import com.example.aula4.Service.AgendamentoService;
+import com.example.aula4.Service.FichaService;
 import com.example.aula4.Service.UsuarioService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -21,28 +22,32 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-
-import java.util.Collections;
-import java.util.List;
 
 @Transactional
 @Controller
 @RequestMapping("pacientes")
 public class PacienteController {
 
+    private static final String MSG_ACESSO_NEGADO_MEDICO_FICHA =
+            "Você só pode acessar a ficha de pacientes com consultas ou agendamentos ativos com você.";
+
     private final PacienteRepository repository;
     private final AgendamentoService agendamentoService;
+    private final FichaService fichaService;
     private final UsuarioService usuarioService;
     private final SegurancaService segurancaService;
 
     public PacienteController(PacienteRepository repository,
                               AgendamentoService agendamentoService,
+                              FichaService fichaService,
                               UsuarioService usuarioService,
                               SegurancaService segurancaService) {
         this.repository = repository;
         this.agendamentoService = agendamentoService;
+        this.fichaService = fichaService;
         this.usuarioService = usuarioService;
         this.segurancaService = segurancaService;
     }
@@ -117,34 +122,42 @@ public class PacienteController {
 
     @GetMapping("/historico/{id}")
     public ModelAndView historico(@PathVariable("id") Long id, Authentication authentication) {
-        Paciente paciente = repository.paciente(id);
-        List<Consulta> consultas = paciente != null && paciente.getConsultas() != null
-                ? paciente.getConsultas()
-                : Collections.emptyList();
+        FichaService.FichaPaciente ficha;
 
-        if (!segurancaService.ehAdminOuSecretaria(authentication)) {
+        if (segurancaService.ehAdminOuSecretaria(authentication)) {
+            ficha = fichaService.montarFichaPaciente(carregarPacienteOu404(id), null);
+        } else {
             Pessoa pessoaLogada = segurancaService.obterPessoaLogada(authentication).orElse(null);
             if (pessoaLogada instanceof Medico medicoLogado) {
-                List<Consulta> consultasDoMedico = consultas.stream()
-                        .filter(c -> c.getMedico() != null && medicoLogado.getId().equals(c.getMedico().getId()))
-                        .toList();
-                boolean possuiVinculo = !consultasDoMedico.isEmpty()
+                Paciente paciente = repository.paciente(id);
+                if (paciente == null) {
+                    throw new AccessDeniedException(MSG_ACESSO_NEGADO_MEDICO_FICHA);
+                }
+                FichaService.FichaPaciente fichaMedico = fichaService.montarFichaPaciente(paciente, medicoLogado.getId());
+                boolean possuiVinculo = fichaMedico.totalConsultas() > 0
                         || agendamentoService.medicoPossuiAgendamentoAtivoComPaciente(medicoLogado.getId(), id);
                 if (!possuiVinculo) {
-                    throw new AccessDeniedException(
-                            "Você só pode acessar o histórico de pacientes com consultas ou agendamentos ativos com você.");
+                    throw new AccessDeniedException(MSG_ACESSO_NEGADO_MEDICO_FICHA);
                 }
-                consultas = consultasDoMedico;
+                ficha = fichaMedico;
             } else if (pessoaLogada instanceof Paciente pacienteLogado && pacienteLogado.getId().equals(id)) {
-                // Paciente autenticado acessando seu próprio histórico
+                ficha = fichaService.montarFichaPaciente(carregarPacienteOu404(id), null);
             } else {
-                throw new AccessDeniedException("Você só pode acessar o seu próprio histórico de consultas.");
+                throw new AccessDeniedException("Você só pode acessar a sua própria ficha.");
             }
         }
 
         ModelAndView mv = new ModelAndView("paciente/historico");
-        mv.addObject("paciente", paciente);
-        mv.addObject("consultas", consultas);
+        mv.addObject("ficha", ficha);
+        mv.addObject("paciente", ficha.paciente());
         return mv;
+    }
+
+    private Paciente carregarPacienteOu404(Long id) {
+        Paciente paciente = repository.paciente(id);
+        if (paciente == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado.");
+        }
+        return paciente;
     }
 }

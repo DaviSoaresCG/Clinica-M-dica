@@ -14,6 +14,8 @@ public interface AgendaRepository extends JpaRepository<Agenda, Long> {
 
     boolean existsByMedicoIdAndDataAndHorario(Long medicoId, LocalDate data, LocalTime horario);
 
+    long countByMedicoIdAndStatus(Long medicoId, StatusAgenda status);
+
     List<Agenda> findByStatusOrderByDataAscHorarioAsc(StatusAgenda status);
 
     List<Agenda> findAllByOrderByDataAscHorarioAsc();
