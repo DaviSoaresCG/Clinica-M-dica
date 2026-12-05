@@ -3,6 +3,8 @@ package com.example.aula4;
 import com.example.aula4.Model.Agenda;
 import com.example.aula4.Model.Agendamento;
 import com.example.aula4.Model.Consulta;
+import com.example.aula4.Model.Medico;
+import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.Perfil;
 import com.example.aula4.Model.StatusAgenda;
 import com.example.aula4.Model.StatusAgendamento;
@@ -11,14 +13,18 @@ import com.example.aula4.Model.ValorConsultaMedico;
 import com.example.aula4.Repository.AgendaRepository;
 import com.example.aula4.Repository.AgendamentoRepository;
 import com.example.aula4.Repository.ConsultaRepository;
+import com.example.aula4.Repository.MedicoRepository;
+import com.example.aula4.Repository.PacienteRepository;
 import com.example.aula4.Repository.PerfilRepository;
 import com.example.aula4.Repository.UsuarioRepository;
 import com.example.aula4.Repository.ValorConsultaMedicoRepository;
+import com.example.aula4.Service.FichaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,7 +32,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
@@ -71,6 +79,12 @@ class Aula4ApplicationTests {
 
     @Autowired
     private ValorConsultaMedicoRepository valorConsultaMedicoRepository;
+
+    @Autowired
+    private PacienteRepository pacienteRepository;
+
+    @Autowired
+    private MedicoRepository medicoRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -1307,5 +1321,400 @@ class Aula4ApplicationTests {
 
         mockMvc.perform(get("/pacientes/historico/4").with(user("laura").roles("MEDICO")))
                 .andExpect(status().isForbidden());
+    }
+
+    // --- TESTES DA ISSUE #8: FICHA DO PACIENTE E FICHA DO MÉDICO ---
+
+    private void criarConsulta(Long medicoId, Long pacienteId, LocalDateTime dataHora, String valor, String observacao) {
+        transactionTemplate.executeWithoutResult(status -> {
+            Consulta c = new Consulta();
+            c.setDate(dataHora);
+            c.setValue(new BigDecimal(valor));
+            c.setObservation(observacao);
+            c.setMedico(medicoRepository.medico(medicoId));
+            c.setPaciente(pacienteRepository.paciente(pacienteId));
+            consultaRepository.save(c);
+        });
+    }
+
+    private void agendarComoSecretaria(Long agendaId, Long pacienteId) throws Exception {
+        mockMvc.perform(post("/agendamentos/agendar")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("agendaId", String.valueOf(agendaId))
+                        .param("pacienteId", String.valueOf(pacienteId)))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void testFichaPacienteConsolidadaPorGestaoEPacienteE404() throws Exception {
+        // Cadastra paciente dedicado (sem convênio -> exibe "Particular")
+        mockMvc.perform(post("/pacientes/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("nome", "Lucas Ficha")
+                        .param("cpf", "55566677788")
+                        .param("email", "lucas.ficha@email.com")
+                        .param("telefone", "63999001122")
+                        .param("convenio", "")
+                        .param("usuario.login", "lucasficha")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection());
+
+        Paciente lucas = pacienteRepository.buscar("Lucas Ficha").stream().findFirst().orElseThrow();
+
+        // Cria duas consultas em datas distintas (mais antiga com Dr. Carlos e mais recente com Dra. Laura)
+        LocalDateTime dataAntiga = LocalDateTime.of(2026, 8, 10, 9, 0);
+        LocalDateTime dataRecente = LocalDateTime.of(2026, 10, 20, 15, 30);
+        criarConsulta(2L, lucas.getId(), dataAntiga, "140.00", "Avaliacao inicial antiga");
+        criarConsulta(1L, lucas.getId(), dataRecente, "210.00", "Retorno clinico recente");
+
+        // Cria 3 agendamentos: 1 pendente hoje, 1 pendente futuro e 1 cancelado (não deve entrar nos próximos)
+        LocalDate hoje = LocalDate.now();
+        LocalDate futuro = hoje.plusDays(5);
+        LocalDate canceladoDia = hoje.plusDays(6);
+
+        Agenda agHoje = agendaRepository.save(new Agenda(medicoRepository.medico(1L), hoje, LocalTime.of(19, 15)));
+        Agenda agFuturo = agendaRepository.save(new Agenda(medicoRepository.medico(2L), futuro, LocalTime.of(10, 45)));
+        Agenda agCancelado = agendaRepository.save(new Agenda(medicoRepository.medico(1L), canceladoDia, LocalTime.of(11, 15)));
+
+        agendarComoSecretaria(agFuturo.getId(), lucas.getId());
+        agendarComoSecretaria(agHoje.getId(), lucas.getId());
+        agendarComoSecretaria(agCancelado.getId(), lucas.getId());
+
+        Agendamento agParaCancelar = agendamentoRepository.findByPacienteIdOrderByAgendaDataAscAgendaHorarioAsc(lucas.getId())
+                .stream()
+                .filter(ag -> ag.getAgenda().getId().equals(agCancelado.getId()))
+                .findFirst()
+                .orElseThrow();
+
+        mockMvc.perform(post("/agendamentos/cancelar/" + agParaCancelar.getId())
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
+        // SECRETARIA vê ficha consolidada completa
+        var resSecretaria = mockMvc.perform(get("/pacientes/historico/" + lucas.getId())
+                        .with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ficha do Paciente")))
+                .andExpect(content().string(containsString("Lucas Ficha")))
+                .andExpect(content().string(containsString("Particular")))
+                .andExpect(content().string(containsString("R$ 350.00")))
+                .andExpect(content().string(containsString("20/10/2026 15:30")))
+                .andExpect(content().string(containsString("10/08/2026 09:00")))
+                .andExpect(content().string(containsString("19:15")))
+                .andExpect(content().string(containsString("10:45")))
+                .andExpect(content().string(not(containsString("11:15"))))
+                .andExpect(content().string(containsString("Confirmar Presença")))
+                .andExpect(content().string(containsString("Confirmar no dia")))
+                .andExpect(content().string(containsString("Cancelar")))
+                .andExpect(content().string(containsString("/consultas/list?pacienteId=" + lucas.getId())))
+                .andExpect(content().string(containsString("/pacientes/edit/" + lucas.getId())))
+                .andReturn();
+
+        FichaService.FichaPaciente fichaSecretaria = (FichaService.FichaPaciente) resSecretaria.getModelAndView()
+                .getModel().get("ficha");
+        assertEquals(2, fichaSecretaria.totalConsultas());
+        assertEquals(0, fichaSecretaria.valorTotalConsultas().compareTo(new BigDecimal("350.00")));
+        assertEquals(2, fichaSecretaria.totalAgendamentosPendentes());
+        assertEquals(dataRecente, fichaSecretaria.ultimaConsulta());
+        assertEquals(agHoje.getDataHora(), fichaSecretaria.proximoAgendamento());
+
+        // Confirma ordenação crescente dos próximos agendamentos e decrescente das consultas no HTML
+        String htmlSecretaria = resSecretaria.getResponse().getContentAsString();
+        assertTrue(htmlSecretaria.indexOf("19:15") < htmlSecretaria.indexOf("10:45"));
+        assertTrue(htmlSecretaria.indexOf("Retorno clinico recente") < htmlSecretaria.indexOf("Avaliacao inicial antiga"));
+
+        // ADMIN também acessa a ficha completa do paciente com sucesso
+        mockMvc.perform(get("/pacientes/historico/" + lucas.getId())
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Lucas Ficha")))
+                .andExpect(content().string(containsString("R$ 350.00")))
+                .andExpect(content().string(containsString("/pacientes/edit/" + lucas.getId())));
+
+        // PACIENTE autenticado acessa /pacientes/meu-historico -> redireciona para própria ficha
+        var loginLucas = mockMvc.perform(formLogin("/login").user("lucasficha").password("123"))
+                .andExpect(authenticated().withUsername("lucasficha"))
+                .andReturn();
+        MockHttpSession sessaoLucas = (MockHttpSession) loginLucas.getRequest().getSession(false);
+
+        mockMvc.perform(get("/pacientes/meu-historico").session(sessaoLucas))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/pacientes/historico/" + lucas.getId()));
+
+        mockMvc.perform(get("/pacientes/historico/" + lucas.getId()).session(sessaoLucas))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Minha Ficha")))
+                .andExpect(content().string(containsString("R$ 350.00")))
+                .andExpect(content().string(containsString("Cancelar")))
+                .andExpect(content().string(not(containsString("Confirmar Presença"))))
+                .andExpect(content().string(not(containsString("Editar Cadastro"))));
+
+        // PACIENTE tentando acessar outro paciente ou ID inexistente -> 403 Forbidden
+        mockMvc.perform(get("/pacientes/historico/3").session(sessaoLucas))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/pacientes/historico/999999").session(sessaoLucas))
+                .andExpect(status().isForbidden());
+
+        // ADMIN e SECRETARIA acessando paciente inexistente -> 404 Not Found
+        mockMvc.perform(get("/pacientes/historico/999999").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/pacientes/historico/999999").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testFichaPacienteIsolamentoEstritoDeAgregadosParaMedico() throws Exception {
+        // Cria paciente compartilhado entre Dra. Laura (id=1) e Dr. Carlos (id=2)
+        mockMvc.perform(post("/pacientes/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("nome", "Fernanda Compartilhada")
+                        .param("cpf", "66677788899")
+                        .param("email", "fernanda.comp@email.com")
+                        .param("telefone", "63998877665")
+                        .param("convenio", "Unimed")
+                        .param("usuario.login", "fernandacomp")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection());
+
+        Paciente fernanda = pacienteRepository.buscar("Fernanda Compartilhada").stream().findFirst().orElseThrow();
+
+        LocalDateTime dataConsultaLaura = LocalDateTime.of(2026, 9, 10, 10, 0);
+        LocalDateTime dataConsultaCarlos = LocalDateTime.of(2026, 9, 25, 16, 0);
+        criarConsulta(1L, fernanda.getId(), dataConsultaLaura, "200.00", "Consulta Laura Isolada");
+        criarConsulta(2L, fernanda.getId(), dataConsultaCarlos, "500.00", "Consulta Carlos Sigilosa");
+
+        LocalDate hoje = LocalDate.now();
+        Agenda agLaura = agendaRepository.save(new Agenda(medicoRepository.medico(1L), hoje.plusDays(4), LocalTime.of(8, 30)));
+        Agenda agCarlos = agendaRepository.save(new Agenda(medicoRepository.medico(2L), hoje.plusDays(2), LocalTime.of(16, 45)));
+
+        agendarComoSecretaria(agLaura.getId(), fernanda.getId());
+        agendarComoSecretaria(agCarlos.getId(), fernanda.getId());
+
+        // Dra. Laura (id=1) acessa ficha de Fernanda: agregados, próximos agendamentos e histórico restritos a ela
+        var resLaura = mockMvc.perform(get("/pacientes/historico/" + fernanda.getId())
+                        .with(user("laura").roles("MEDICO")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Fernanda Compartilhada")))
+                .andExpect(content().string(containsString("referem-se exclusivamente aos atendimentos vinculados a você")))
+                .andExpect(content().string(containsString("Consulta Laura Isolada")))
+                .andExpect(content().string(containsString("R$ 200.00")))
+                .andExpect(content().string(containsString("08:30")))
+                .andExpect(content().string(not(containsString("Consulta Carlos Sigilosa"))))
+                .andExpect(content().string(not(containsString("R$ 500.00"))))
+                .andExpect(content().string(not(containsString("R$ 700.00"))))
+                .andExpect(content().string(not(containsString("16:45"))))
+                .andExpect(content().string(not(containsString("Dr. Carlos Eduardo"))))
+                .andExpect(content().string(not(containsString("Confirmar Presença"))))
+                .andExpect(content().string(not(containsString("Cancelar"))))
+                .andReturn();
+
+        FichaService.FichaPaciente fichaLaura = (FichaService.FichaPaciente) resLaura.getModelAndView()
+                .getModel().get("ficha");
+        assertTrue(fichaLaura.escopoRestritoMedico());
+        assertEquals(1, fichaLaura.totalConsultas());
+        assertEquals(0, fichaLaura.valorTotalConsultas().compareTo(new BigDecimal("200.00")));
+        assertEquals(1, fichaLaura.totalAgendamentosPendentes());
+        assertEquals(dataConsultaLaura, fichaLaura.ultimaConsulta());
+        assertEquals(agLaura.getDataHora(), fichaLaura.proximoAgendamento());
+
+        // SECRETARIA vê os agregados globais de ambos os médicos
+        var resSec = mockMvc.perform(get("/pacientes/historico/" + fernanda.getId())
+                        .with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("R$ 700.00")))
+                .andExpect(content().string(containsString("Consulta Laura Isolada")))
+                .andExpect(content().string(containsString("Consulta Carlos Sigilosa")))
+                .andReturn();
+
+        FichaService.FichaPaciente fichaSec = (FichaService.FichaPaciente) resSec.getModelAndView()
+                .getModel().get("ficha");
+        assertEquals(2, fichaSec.totalConsultas());
+        assertEquals(0, fichaSec.valorTotalConsultas().compareTo(new BigDecimal("700.00")));
+        assertEquals(2, fichaSec.totalAgendamentosPendentes());
+        assertEquals(dataConsultaCarlos, fichaSec.ultimaConsulta());
+
+        // MEDICO tentando paciente inexistente -> 403 Forbidden (evita enumeração)
+        mockMvc.perform(get("/pacientes/historico/999999").with(user("laura").roles("MEDICO")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void testFichaMedicoConsolidadaE404ENavegacao() throws Exception {
+        // Cadastra médico dedicado
+        mockMvc.perform(post("/medicos/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("nome", "Dr. Roberto Ficha")
+                        .param("cpf", "77788899900")
+                        .param("crm", "998877")
+                        .param("email", "roberto.ficha@medicina.com")
+                        .param("telefone", "63991112233")
+                        .param("usuario.login", "robertoficha")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection());
+
+        Medico roberto = medicoRepository.buscar("998877").stream().findFirst().orElseThrow();
+
+        // Define valor vigente = 375.00
+        mockMvc.perform(post("/valores/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("medicoId", String.valueOf(roberto.getId()))
+                        .param("valor", "375.00"))
+                .andExpect(status().is3xxRedirection());
+
+        // Cria 2 horários disponíveis + 2 horários agendados (um antes e um depois) para validar ordenação crescente
+        LocalDate hoje = LocalDate.now();
+        agendaRepository.save(new Agenda(roberto, hoje.plusDays(7), LocalTime.of(9, 0)));
+        agendaRepository.save(new Agenda(roberto, hoje.plusDays(8), LocalTime.of(10, 0)));
+        Agenda agPrimeiro = agendaRepository.save(new Agenda(roberto, hoje.plusDays(3), LocalTime.of(10, 15)));
+        Agenda agSegundo = agendaRepository.save(new Agenda(roberto, hoje.plusDays(4), LocalTime.of(14, 20)));
+
+        agendarComoSecretaria(agSegundo.getId(), 4L);
+        agendarComoSecretaria(agPrimeiro.getId(), 3L);
+
+        // Cria 3 consultas (2 com Davi Soares e 1 com Maria Oliveira -> 2 pacientes únicos, faturamento 1150.00)
+        criarConsulta(roberto.getId(), 3L, LocalDateTime.of(2026, 7, 5, 8, 0), "375.00", "Primeira consulta Roberto");
+        criarConsulta(roberto.getId(), 3L, LocalDateTime.of(2026, 8, 12, 11, 30), "400.00", "Retorno Davi Roberto");
+        criarConsulta(roberto.getId(), 4L, LocalDateTime.of(2026, 10, 1, 14, 0), "375.00", "Consulta recente Maria Roberto");
+
+        // ADMIN acessa ficha do médico
+        var resAdmin = mockMvc.perform(get("/medicos/historico/" + roberto.getId())
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ficha do Médico")))
+                .andExpect(content().string(containsString("Dr. Roberto Ficha")))
+                .andExpect(content().string(containsString("R$ 375.00")))
+                .andExpect(content().string(containsString("R$ 1150.00")))
+                .andExpect(content().string(containsString("10:15")))
+                .andExpect(content().string(containsString("14:20")))
+                .andExpect(content().string(containsString("01/10/2026 14:00")))
+                .andExpect(content().string(containsString("/pacientes/historico/3")))
+                .andExpect(content().string(containsString("/pacientes/historico/4")))
+                .andExpect(content().string(containsString("/valores/list?medicoId=" + roberto.getId())))
+                .andExpect(content().string(containsString("/consultas/list?medicoId=" + roberto.getId())))
+                .andExpect(content().string(containsString("/medicos/edit/" + roberto.getId())))
+                .andReturn();
+
+        FichaService.FichaMedico fichaAdmin = (FichaService.FichaMedico) resAdmin.getModelAndView()
+                .getModel().get("ficha");
+        assertEquals(0, fichaAdmin.valorVigenteConsulta().compareTo(new BigDecimal("375.00")));
+        assertEquals(3, fichaAdmin.totalConsultas());
+        assertEquals(0, fichaAdmin.faturamentoTotal().compareTo(new BigDecimal("1150.00")));
+        assertEquals(2, fichaAdmin.totalAgendamentosPendentes());
+        assertEquals(2L, fichaAdmin.horariosDisponiveis());
+        assertEquals(2L, fichaAdmin.pacientesUnicosAtendidos());
+
+        String htmlAdmin = resAdmin.getResponse().getContentAsString();
+        assertTrue(htmlAdmin.indexOf("10:15") < htmlAdmin.indexOf("14:20"));
+        assertTrue(htmlAdmin.indexOf("Consulta recente Maria Roberto") < htmlAdmin.indexOf("Primeira consulta Roberto"));
+
+        // SECRETARIA acessa ficha do médico: vê valores, lista filtrada e ações de agendamento, mas NÃO Editar Cadastro
+        mockMvc.perform(get("/medicos/historico/" + roberto.getId())
+                        .with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Dr. Roberto Ficha")))
+                .andExpect(content().string(containsString("/valores/list?medicoId=" + roberto.getId())))
+                .andExpect(content().string(containsString("/consultas/list?medicoId=" + roberto.getId())))
+                .andExpect(content().string(containsString("Cancelar")))
+                .andExpect(content().string(not(containsString("Editar Cadastro"))));
+
+        // MEDICO acessa /medicos/meu-historico -> redireciona para própria ficha
+        var loginRoberto = mockMvc.perform(formLogin("/login").user("robertoficha").password("123"))
+                .andExpect(authenticated().withUsername("robertoficha"))
+                .andReturn();
+        MockHttpSession sessaoRoberto = (MockHttpSession) loginRoberto.getRequest().getSession(false);
+
+        mockMvc.perform(get("/medicos/meu-historico").session(sessaoRoberto))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/medicos/historico/" + roberto.getId()));
+
+        mockMvc.perform(get("/medicos/historico/" + roberto.getId()).session(sessaoRoberto))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Minha Ficha")))
+                .andExpect(content().string(containsString("Nova Disponibilidade")))
+                .andExpect(content().string(containsString("R$ 375.00")))
+                .andExpect(content().string(containsString("R$ 1150.00")))
+                .andExpect(content().string(containsString("/pacientes/historico/3")))
+                .andExpect(content().string(not(containsString("Editar Cadastro"))))
+                .andExpect(content().string(not(containsString("Valores de Consulta"))));
+
+        // MEDICO tentando ficha de outro médico ou inexistente -> 403 Forbidden
+        mockMvc.perform(get("/medicos/historico/1").session(sessaoRoberto))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/medicos/historico/999999").session(sessaoRoberto))
+                .andExpect(status().isForbidden());
+
+        // PACIENTE tentando ficha de médico -> 403 Forbidden
+        mockMvc.perform(get("/medicos/historico/" + roberto.getId()).with(user("davi").roles("PACIENTE")))
+                .andExpect(status().isForbidden());
+
+        // ADMIN e SECRETARIA acessando médico inexistente -> 404 Not Found
+        mockMvc.perform(get("/medicos/historico/999999").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/medicos/historico/999999").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isNotFound());
+
+        // Navegação nas listagens usa "Ver Ficha" em vez de "Ver Histórico"
+        mockMvc.perform(get("/pacientes/list").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ver Ficha")))
+                .andExpect(content().string(not(containsString("Ver Histórico"))));
+
+        mockMvc.perform(get("/medicos/list").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ver Ficha")))
+                .andExpect(content().string(not(containsString("Ver Histórico"))));
+    }
+
+    @Test
+    void testFichasEstadosVaziosPacienteEMedico() throws Exception {
+        mockMvc.perform(post("/pacientes/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("nome", "Paciente Sem Historico")
+                        .param("cpf", "88899900011")
+                        .param("email", "vazio.pac@email.com")
+                        .param("telefone", "63992223344")
+                        .param("convenio", "")
+                        .param("usuario.login", "pacientevazio")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection());
+
+        Paciente pacienteVazio = pacienteRepository.buscar("Paciente Sem Historico").stream().findFirst().orElseThrow();
+
+        mockMvc.perform(get("/pacientes/historico/" + pacienteVazio.getId())
+                        .with(user("pacientevazio").roles("PACIENTE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("R$ 0.00")))
+                .andExpect(content().string(containsString("—")))
+                .andExpect(content().string(containsString("Nenhum agendamento pendente para este paciente no momento.")))
+                .andExpect(content().string(containsString("Nenhuma consulta registrada para este paciente até o momento.")));
+
+        mockMvc.perform(post("/medicos/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("nome", "Dra. Sem Historico")
+                        .param("cpf", "99900011122")
+                        .param("crm", "112299")
+                        .param("email", "vazio.med@medicina.com")
+                        .param("telefone", "63993334455")
+                        .param("usuario.login", "medicovazio")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection());
+
+        Medico medicoVazio = medicoRepository.buscar("112299").stream().findFirst().orElseThrow();
+
+        mockMvc.perform(get("/medicos/historico/" + medicoVazio.getId())
+                        .with(user("medicovazio").roles("MEDICO")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("R$ 0.00")))
+                .andExpect(content().string(containsString("R$ 250.00")))
+                .andExpect(content().string(containsString("Nenhum agendamento pendente para este médico no momento.")))
+                .andExpect(content().string(containsString("Nenhuma consulta registrada para este médico até o momento.")));
     }
 }

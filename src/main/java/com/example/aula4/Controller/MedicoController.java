@@ -4,8 +4,10 @@ import com.example.aula4.Model.Medico;
 import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.MedicoRepository;
 import com.example.aula4.Security.SegurancaService;
+import com.example.aula4.Service.FichaService;
 import com.example.aula4.Service.UsuarioService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -26,13 +29,16 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class MedicoController {
 
     private final MedicoRepository repository;
+    private final FichaService fichaService;
     private final UsuarioService usuarioService;
     private final SegurancaService segurancaService;
 
     public MedicoController(MedicoRepository repository,
+                            FichaService fichaService,
                             UsuarioService usuarioService,
                             SegurancaService segurancaService) {
         this.repository = repository;
+        this.fichaService = fichaService;
         this.usuarioService = usuarioService;
         this.segurancaService = segurancaService;
     }
@@ -110,14 +116,19 @@ public class MedicoController {
         if (!segurancaService.ehAdminOuSecretaria(authentication)) {
             Medico medicoLogado = segurancaService.obterMedicoLogado(authentication).orElse(null);
             if (medicoLogado == null || !medicoLogado.getId().equals(id)) {
-                throw new AccessDeniedException("Você só pode acessar o seu próprio histórico de consultas.");
+                throw new AccessDeniedException("Você só pode acessar a sua própria ficha.");
             }
         }
 
-        ModelAndView mv = new ModelAndView("medico/historico");
         Medico medico = repository.medico(id);
-        mv.addObject("medico", medico);
-        mv.addObject("consultas", medico != null ? medico.getConsultas() : null);
+        if (medico == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico não encontrado.");
+        }
+
+        FichaService.FichaMedico ficha = fichaService.montarFichaMedico(medico);
+        ModelAndView mv = new ModelAndView("medico/historico");
+        mv.addObject("ficha", ficha);
+        mv.addObject("medico", ficha.medico());
         return mv;
     }
 }

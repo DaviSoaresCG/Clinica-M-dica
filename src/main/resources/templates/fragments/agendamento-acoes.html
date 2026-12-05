@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<div th:fragment="acoes(ag, permitirCancelarPaciente)" class="d-inline-flex gap-1 align-items-center">
+    <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"
+       th:if="${ag.diaDoAgendamento}"
+       th:href="@{/agendamentos/confirmar/{id}(id=${ag.id})}"
+       class="btn btn-success btn-sm">
+        <i class="bi bi-check2-circle me-1"></i> Confirmar Presença
+    </a>
+    <button sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"
+            th:if="${!ag.diaDoAgendamento}"
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            disabled
+            th:title="${'Confirmação permitida somente no dia ' + #temporals.format(ag.agenda.data, 'dd/MM/yyyy')}">
+        <i class="bi bi-calendar-event me-1"></i> Confirmar no dia
+    </button>
+    <form sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"
+          th:action="@{/agendamentos/cancelar/{id}(id=${ag.id})}"
+          method="post"
+          class="m-0"
+          onsubmit="return window.confirm('Deseja cancelar este agendamento e liberar o horário?')">
+        <button type="submit" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-x-circle me-1"></i> Cancelar
+        </button>
+    </form>
+    <form th:if="${permitirCancelarPaciente}"
+          sec:authorize="hasRole('PACIENTE') and !hasAnyRole('ADMIN', 'SECRETARIA')"
+          th:action="@{/agendamentos/cancelar/{id}(id=${ag.id})}"
+          method="post"
+          class="m-0"
+          onsubmit="return window.confirm('Deseja cancelar este agendamento e liberar o horário?')">
+        <button type="submit" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-x-circle me-1"></i> Cancelar
+        </button>
+    </form>
+</div>
+</body>
+</html>
