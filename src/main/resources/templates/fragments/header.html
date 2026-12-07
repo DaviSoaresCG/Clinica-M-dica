@@ -35,6 +35,16 @@
                             <li sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')"><a class="dropdown-item" th:href="@{/valores/list}"><i class="bi bi-cash-coin me-2 text-success"></i>Valores de Consulta</a></li>
                         </ul>
                     </li>
+                    <!-- Secretárias -->
+                    <li class="nav-item dropdown" sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-person-workspace me-1 text-light"></i> Secretárias
+                        </a>
+                        <ul class="dropdown-menu shadow-sm">
+                            <li><a class="dropdown-item" th:href="@{/secretarias/list}"><i class="bi bi-list-ul me-2 text-primary"></i>Lista de Secretárias</a></li>
+                            <li><a class="dropdown-item" th:href="@{/secretarias/form}"><i class="bi bi-person-plus me-2 text-success"></i>Nova Secretária</a></li>
+                        </ul>
+                    </li>
                     <!-- Agenda -->
                     <li class="nav-item dropdown" sec:authorize="isAuthenticated()">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">

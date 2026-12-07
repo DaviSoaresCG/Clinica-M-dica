@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/head :: head(~{::title})}">
+    <title>Lista de Secretárias - Consultório Vida</title>
+</head>
+<body>
+<main class="container my-4 flex-grow-1">
+
+    <div th:if="${mensagem != null}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle me-1"></i>
+        <span th:text="${mensagem}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h3 mb-1 text-primary fw-bold">
+                <i class="bi bi-person-workspace me-2"></i>Lista de Secretárias
+            </h2>
+            <p class="text-muted small mb-0">Gerencie a equipe de recepção e atendimento da clínica</p>
+        </div>
+        <a sec:authorize="hasAnyRole('ADMIN', 'SECRETARIA')" th:href="@{/secretarias/form}" class="btn btn-primary shadow-sm">
+            <i class="bi bi-person-plus-fill me-1"></i> Nova Secretária
+        </a>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-3">
+            <form th:action="@{/secretarias/list}" method="get" class="row g-2 align-items-end">
+                <div class="col-md-8">
+                    <label for="buscaSecretaria" class="form-label small fw-semibold mb-1">Pesquisar secretária</label>
+                    <input type="text" id="buscaSecretaria" name="busca" class="form-control form-control-sm"
+                           th:value="${busca}" placeholder="Digite nome, CPF, e-mail ou login...">
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-search me-1"></i> Pesquisar
+                    </button>
+                    <a th:href="@{/secretarias/list}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-x-lg me-1"></i> Limpar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-primary">
+                    <tr>
+                        <th class="ps-3">ID</th>
+                        <th>Nome</th>
+                        <th>CPF</th>
+                        <th>E-mail</th>
+                        <th>Telefone</th>
+                        <th>Login</th>
+                        <th sec:authorize="hasRole('ADMIN')" class="text-center pe-3">Ações</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="s : ${secretarias}">
+                        <td class="ps-3 fw-semibold text-secondary" th:text="${s.id}"></td>
+                        <td class="fw-bold text-dark" th:text="${s.nome}"></td>
+                        <td th:text="${s.cpf}"></td>
+                        <td th:text="${s.email}"></td>
+                        <td th:text="${s.telefone}"></td>
+                        <td>
+                            <span class="badge bg-light text-dark border"
+                                  th:text="${s.usuario != null ? s.usuario.login : '—'}"></span>
+                        </td>
+                        <td sec:authorize="hasRole('ADMIN')" class="text-center pe-3">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <a class="btn btn-outline-warning" th:href="@{/secretarias/edit/{id}(id=${s.id})}" title="Editar Secretária">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                                <a class="btn btn-outline-danger" th:href="@{/secretarias/remove/{id}(id=${s.id})}"
+                                   onclick="return window.confirm('Tem certeza que deseja excluir esta secretária?')" title="Excluir Secretária">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(secretarias)}">
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                            Nenhuma secretária cadastrada no momento.
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

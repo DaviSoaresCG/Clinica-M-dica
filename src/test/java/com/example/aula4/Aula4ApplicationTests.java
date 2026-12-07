@@ -6,6 +6,7 @@ import com.example.aula4.Model.Consulta;
 import com.example.aula4.Model.Medico;
 import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.Perfil;
+import com.example.aula4.Model.Secretaria;
 import com.example.aula4.Model.StatusAgenda;
 import com.example.aula4.Model.StatusAgendamento;
 import com.example.aula4.Model.Usuario;
@@ -16,6 +17,7 @@ import com.example.aula4.Repository.ConsultaRepository;
 import com.example.aula4.Repository.MedicoRepository;
 import com.example.aula4.Repository.PacienteRepository;
 import com.example.aula4.Repository.PerfilRepository;
+import com.example.aula4.Repository.SecretariaRepository;
 import com.example.aula4.Repository.UsuarioRepository;
 import com.example.aula4.Repository.ValorConsultaMedicoRepository;
 import com.example.aula4.Service.FichaService;
@@ -85,6 +87,9 @@ class Aula4ApplicationTests {
 
     @Autowired
     private MedicoRepository medicoRepository;
+
+    @Autowired
+    private SecretariaRepository secretariaRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -1800,5 +1805,115 @@ class Aula4ApplicationTests {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/medicos/form").with(user("secretaria").roles("SECRETARIA")))
                 .andExpect(status().isOk());
+    }
+
+    // --- TESTES DA ISSUE #11: CADASTRO, LISTAGEM E REGRAS DE EDIÇÃO DE SECRETÁRIAS ---
+
+    @Test
+    void testGestaoDeSecretariasPorAdminESecretariaEBloqueioEdicaoOutraSecretaria() throws Exception {
+        // Seed inicial: secretária padrão já nasce vinculada a PessoaFisica
+        mockMvc.perform(get("/secretarias/list").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Secretária Ana Beatriz")))
+                .andExpect(content().string(containsString("Nova Secretária")))
+                .andExpect(content().string(containsString("Editar Secretária")));
+
+        // ADMIN cadastra nova secretária -> consegue autenticar com ROLE_SECRETARIA
+        mockMvc.perform(post("/secretarias/save")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("nome", "Juliana Recepção")
+                        .param("cpf", "11223344556")
+                        .param("email", "juliana@consultoriovida.com.br")
+                        .param("telefone", "63991223344")
+                        .param("usuario.login", "juliana.sec")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/secretarias/list"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        mockMvc.perform(formLogin("/login").user("juliana.sec").password("123"))
+                .andExpect(authenticated().withUsername("juliana.sec").withRoles("SECRETARIA"));
+
+        // SECRETARIA lista (sem botões de editar/excluir) e cadastra outra secretária
+        mockMvc.perform(get("/secretarias/list").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Juliana Recepção")))
+                .andExpect(content().string(containsString("Nova Secretária")))
+                .andExpect(content().string(not(containsString("Editar Secretária"))))
+                .andExpect(content().string(not(containsString("Excluir Secretária"))));
+
+        mockMvc.perform(get("/secretarias/form").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("secretaria/form"));
+
+        mockMvc.perform(post("/secretarias/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("nome", "Patrícia Atendimento")
+                        .param("cpf", "22334455667")
+                        .param("email", "patricia@consultoriovida.com.br")
+                        .param("telefone", "63992334455")
+                        .param("usuario.login", "patricia.sec")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/secretarias/list"));
+
+        mockMvc.perform(formLogin("/login").user("patricia.sec").password("123"))
+                .andExpect(authenticated().withUsername("patricia.sec").withRoles("SECRETARIA"));
+
+        Secretaria patricia = secretariaRepository.buscar("Patrícia Atendimento").stream().findFirst().orElseThrow();
+
+        // SECRETARIA NÃO pode editar, atualizar nem excluir outra secretária (403)
+        mockMvc.perform(get("/secretarias/edit/" + patricia.getId()).with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/secretarias/update")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("id", String.valueOf(patricia.getId()))
+                        .param("nome", "Nome Alterado Indevido")
+                        .param("cpf", "22334455667")
+                        .param("email", "patricia@consultoriovida.com.br")
+                        .param("telefone", "63992334455")
+                        .param("usuario.login", "patricia.sec")
+                        .param("usuario.password", ""))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/secretarias/remove/" + patricia.getId()).with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isForbidden());
+
+        // ADMIN edita e remove secretária com sucesso
+        mockMvc.perform(get("/secretarias/edit/" + patricia.getId()).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("secretaria/form"));
+
+        mockMvc.perform(post("/secretarias/update")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("id", String.valueOf(patricia.getId()))
+                        .param("nome", "Patrícia Atualizada")
+                        .param("cpf", "22334455667")
+                        .param("email", "patricia.nova@consultoriovida.com.br")
+                        .param("telefone", "63992334455")
+                        .param("usuario.login", "patricia.sec")
+                        .param("usuario.password", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/secretarias/list"));
+
+        assertEquals("Patrícia Atualizada", secretariaRepository.findById(patricia.getId()).orElseThrow().getNome());
+
+        mockMvc.perform(get("/secretarias/remove/" + patricia.getId()).with(user("admin").roles("ADMIN")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/secretarias/list"));
+        assertTrue(secretariaRepository.findById(patricia.getId()).isEmpty());
+
+        // PACIENTE e MEDICO recebem 403 em todas as rotas de /secretarias/**
+        for (var auth : java.util.List.of(user("davi").roles("PACIENTE"), user("laura").roles("MEDICO"))) {
+            mockMvc.perform(get("/secretarias/list").with(auth)).andExpect(status().isForbidden());
+            mockMvc.perform(get("/secretarias/form").with(auth)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/secretarias/save").with(auth).with(csrf())).andExpect(status().isForbidden());
+            mockMvc.perform(get("/secretarias/edit/6").with(auth)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/secretarias/update").with(auth).with(csrf())).andExpect(status().isForbidden());
+            mockMvc.perform(get("/secretarias/remove/6").with(auth)).andExpect(status().isForbidden());
+        }
     }
 }

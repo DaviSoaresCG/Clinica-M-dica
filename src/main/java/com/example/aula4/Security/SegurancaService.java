@@ -3,6 +3,7 @@ package com.example.aula4.Security;
 import com.example.aula4.Model.Medico;
 import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.Pessoa;
+import com.example.aula4.Model.Secretaria;
 import com.example.aula4.Model.Usuario;
 import com.example.aula4.Repository.UsuarioRepository;
 import com.example.aula4.Service.UsuarioService;
@@ -22,6 +23,14 @@ public class SegurancaService {
 
     public SegurancaService(UsuarioRepository usuarioRepository) {
         this.usuarioRepository = usuarioRepository;
+    }
+
+    public boolean ehAdmin(Authentication authentication) {
+        if (authentication == null) {
+            return false;
+        }
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals(ROLE_ADMIN));
     }
 
     public boolean ehAdminOuSecretaria(Authentication authentication) {
@@ -57,6 +66,10 @@ public class SegurancaService {
 
     public Optional<Paciente> obterPacienteLogado(Authentication authentication) {
         return obterPessoaLogada(authentication, Paciente.class);
+    }
+
+    public Optional<Secretaria> obterSecretariaLogada(Authentication authentication) {
+        return obterPessoaLogada(authentication, Secretaria.class);
     }
 
     private <T extends Pessoa> Optional<T> obterPessoaLogada(Authentication authentication, Class<T> tipo) {
