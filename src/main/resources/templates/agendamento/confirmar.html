@@ -40,15 +40,6 @@
                     </div>
 
                     <form th:action="@{/agendamentos/confirmar/{id}(id=${agendamento.id})}" method="post">
-                        <div class="mb-3">
-                            <label for="value" class="form-label fw-semibold">Valor da Consulta (R$) <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <span class="input-group-text">R$</span>
-                                <input type="number" step="0.01" min="0.01" id="value" name="value"
-                                       class="form-control" th:value="${valorPadrao}" required>
-                            </div>
-                        </div>
-
                         <div class="mb-4">
                             <label for="observation" class="form-label fw-semibold">Observação</label>
                             <textarea id="observation" name="observation" rows="3" maxlength="255"

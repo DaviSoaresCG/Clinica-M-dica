@@ -9,7 +9,6 @@ import com.example.aula4.Repository.MedicoRepository;
 import com.example.aula4.Repository.PacienteRepository;
 import com.example.aula4.Security.SegurancaService;
 import com.example.aula4.Service.AgendamentoService;
-import com.example.aula4.Service.ValorConsultaMedicoService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -41,20 +39,17 @@ public class ConsultaController {
     private final PacienteRepository pacienteRepository;
     private final SegurancaService segurancaService;
     private final AgendamentoService agendamentoService;
-    private final ValorConsultaMedicoService valorConsultaMedicoService;
 
     public ConsultaController(ConsultaRepository repository,
                               MedicoRepository medicoRepository,
                               PacienteRepository pacienteRepository,
                               SegurancaService segurancaService,
-                              AgendamentoService agendamentoService,
-                              ValorConsultaMedicoService valorConsultaMedicoService) {
+                              AgendamentoService agendamentoService) {
         this.repository = repository;
         this.medicoRepository = medicoRepository;
         this.pacienteRepository = pacienteRepository;
         this.segurancaService = segurancaService;
         this.agendamentoService = agendamentoService;
-        this.valorConsultaMedicoService = valorConsultaMedicoService;
     }
 
     @GetMapping("/list")
@@ -104,31 +99,24 @@ public class ConsultaController {
         ModelAndView mv = new ModelAndView("consulta/form");
         mv.addObject("consulta", consulta);
         mv.addObject("agendamentosPendentes", agendamentoService.listarAguardandoConfirmacaoHoje());
-        mv.addObject("valoresVigentes", valorConsultaMedicoService.mapearValoresVigentesPorMedico());
-        mv.addObject("valorPadrao", ValorConsultaMedicoService.VALOR_PADRAO_FALLBACK);
         return mv;
     }
 
     @PostMapping("/save")
     public ModelAndView save(@RequestParam(name = "agendamentoId", required = false) Long agendamentoId,
-                             @RequestParam(name = "value", required = false) BigDecimal value,
                              @RequestParam(name = "observation", required = false) String observation,
                              RedirectAttributes attributes) {
         if (agendamentoId == null) {
             return erroCadastroConsulta("Selecione um agendamento pendente para confirmar presença e registrar a consulta.",
-                    agendamentoId, value, observation);
-        }
-        if (value != null && value.compareTo(BigDecimal.ZERO) <= 0) {
-            return erroCadastroConsulta("Informe um valor válido maior que zero para a consulta.",
-                    agendamentoId, value, observation);
+                    agendamentoId, observation);
         }
 
         try {
-            agendamentoService.confirmarPresenca(agendamentoId, value, observation);
+            agendamentoService.confirmarPresenca(agendamentoId, observation);
             attributes.addFlashAttribute("mensagem", "Presença confirmada e consulta registrada com sucesso.");
             return new ModelAndView("redirect:/consultas/list");
         } catch (IllegalArgumentException | IllegalStateException ex) {
-            return erroCadastroConsulta(ex.getMessage(), agendamentoId, value, observation);
+            return erroCadastroConsulta(ex.getMessage(), agendamentoId, observation);
         }
     }
 
@@ -175,15 +163,12 @@ public class ConsultaController {
 
     private ModelAndView erroCadastroConsulta(String mensagemErro,
                                               Long agendamentoId,
-                                              BigDecimal value,
                                               String observation) {
         ModelAndView mv = new ModelAndView("consulta/form");
         mv.addObject("consulta", new Consulta());
         mv.addObject("erro", mensagemErro);
         mv.addObject("agendamentosPendentes", agendamentoService.listarAguardandoConfirmacaoHoje());
-        mv.addObject("valoresVigentes", valorConsultaMedicoService.mapearValoresVigentesPorMedico());
         mv.addObject("agendamentoSelecionadoId", agendamentoId);
-        mv.addObject("valorPadrao", value != null ? value : ValorConsultaMedicoService.VALOR_PADRAO_FALLBACK);
         mv.addObject("observacaoInformada", observation);
         return mv;
     }

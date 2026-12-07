@@ -146,7 +146,7 @@ public class AgendamentoService {
     }
 
     @Transactional
-    public Consulta confirmarPresenca(Long agendamentoId, BigDecimal valor, String observacao) {
+    public Consulta confirmarPresenca(Long agendamentoId, String observacao) {
         Agendamento agendamento = agendamentoRepository.findById(agendamentoId)
                 .orElseThrow(() -> new IllegalArgumentException("Agendamento não encontrado."));
 
@@ -162,13 +162,9 @@ public class AgendamentoService {
                     "A confirmação de presença só pode ser realizada no dia do agendamento (" + dataAgendada + ").");
         }
 
-        BigDecimal valorPadrao = agendamento.getValorPago() != null
+        BigDecimal valorConsulta = agendamento.getValorPago() != null
                 ? agendamento.getValorPago()
                 : valorConsultaMedicoService.obterValorVigente(agendamento.getAgenda().getMedico().getId());
-        BigDecimal valorConsulta = valor != null ? valor : valorPadrao;
-        if (valorConsulta.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("O valor da consulta deve ser maior que zero.");
-        }
 
         if (observacao != null && observacao.length() > 255) {
             throw new IllegalArgumentException("A observação deve ter no máximo 255 caracteres.");

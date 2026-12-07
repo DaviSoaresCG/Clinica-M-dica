@@ -181,21 +181,16 @@ public class AgendamentoController {
             return "redirect:/agendamentos/list";
         }
 
-        BigDecimal valorPadrao = agendamento.getValorPago() != null
-                ? agendamento.getValorPago()
-                : valorConsultaMedicoService.obterValorVigente(agendamento.getAgenda().getMedico().getId());
         model.addAttribute("agendamento", agendamento);
-        model.addAttribute("valorPadrao", valorPadrao);
         return "agendamento/confirmar";
     }
 
     @PostMapping("/confirmar/{id}")
     public String confirmar(@PathVariable("id") Long id,
-                            @RequestParam(name = "value", required = false) BigDecimal value,
                             @RequestParam(name = "observation", required = false) String observation,
                             RedirectAttributes attributes) {
         try {
-            agendamentoService.confirmarPresenca(id, value, observation);
+            agendamentoService.confirmarPresenca(id, observation);
             attributes.addFlashAttribute("mensagem", "Presença confirmada e consulta registrada com sucesso!");
         } catch (IllegalArgumentException | IllegalStateException ex) {
             attributes.addFlashAttribute("erro", ex.getMessage());

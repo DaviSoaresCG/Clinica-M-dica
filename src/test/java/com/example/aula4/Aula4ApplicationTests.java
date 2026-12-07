@@ -665,18 +665,18 @@ class Aula4ApplicationTests {
                 .findFirst()
                 .orElseThrow();
 
-        // /consultas/form lista o agendamento pendente de HOJE
+        // /consultas/form lista o agendamento pendente de HOJE sem campo editável de valor
         mockMvc.perform(get("/consultas/form").with(user("secretaria").roles("SECRETARIA")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("consulta/form"))
-                .andExpect(content().string(containsString(hojeFormatado + " às 16:00")));
+                .andExpect(content().string(containsString(hojeFormatado + " às 16:00")))
+                .andExpect(content().string(not(containsString("name=\"value\""))));
 
-        // POST /consultas/save confirma presença, cria Consulta vinculada e marca Agendamento como REALIZADO
+        // POST /consultas/save confirma presença usando automaticamente o valor pago no agendamento
         mockMvc.perform(post("/consultas/save")
                         .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("agendamentoId", String.valueOf(pendente.getId()))
-                        .param("value", "310.00")
                         .param("observation", "Registrada via tela de consulta"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/consultas/list"))
@@ -2293,6 +2293,23 @@ class Aula4ApplicationTests {
         mockMvc.perform(get("/agendamentos/confirmar/" + agendado.getId()).with(user("secretaria").roles("SECRETARIA")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Cartão de Crédito")))
-                .andExpect(content().string(containsString("R$ " + valorEsperado)));
+                .andExpect(content().string(containsString("R$ " + valorEsperado)))
+                .andExpect(content().string(not(containsString("name=\"value\""))));
+
+        // 7. Confirmação usa o valor já pago no agendamento (mesmo que alguém tente enviar value alterado)
+        mockMvc.perform(post("/agendamentos/confirmar/" + agendado.getId())
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("value", "1.00")
+                        .param("observation", "Presença confirmada sem re-digitar valor"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agendamentos/list"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        Consulta consultaConfirmada = consultaRepository.consultaList().stream()
+                .filter(c -> c.getAgendamento() != null && c.getAgendamento().getId().equals(agendado.getId()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(0, consultaConfirmada.getValue().compareTo(new BigDecimal(valorEsperado)));
     }
 }
