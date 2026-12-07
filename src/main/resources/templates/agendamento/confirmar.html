@@ -27,6 +27,15 @@
                             <dt class="col-sm-4 text-muted">Data e Horário</dt>
                             <dd class="col-sm-8 fw-semibold"
                                 th:text="${#temporals.format(agendamento.agenda.data, 'dd/MM/yyyy') + ' às ' + #temporals.format(agendamento.agenda.horario, 'HH:mm')}"></dd>
+
+                            <th:block th:if="${agendamento.formaPagamento != null and agendamento.valorPago != null}">
+                                <dt class="col-sm-4 text-muted">Pagamento no Agendamento</dt>
+                                <dd class="col-sm-8">
+                                    <span class="badge bg-info text-dark" th:text="${agendamento.formaPagamento.descricao}"></span>
+                                    <span class="fw-bold text-success ms-1"
+                                          th:text="${'R$ ' + #numbers.formatDecimal(agendamento.valorPago, 1, 2, 'POINT')}"></span>
+                                </dd>
+                            </th:block>
                         </dl>
                     </div>
 

@@ -89,6 +89,9 @@ public class PacienteController {
                                BindingResult result,
                                RedirectAttributes attributes) {
         Paciente existente = paciente.getId() != null ? repository.paciente(paciente.getId()) : null;
+        if (existente == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente não encontrado.");
+        }
         usuarioService.prepararAtualizacaoUsuario(paciente, existente, UsuarioService.PERFIL_PACIENTE, result);
         if (result.hasErrors()) {
             return new ModelAndView("paciente/form");

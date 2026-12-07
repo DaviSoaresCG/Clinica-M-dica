@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}"
+      xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(~{::title})}">
+    <title th:text="${secretaria.id == null} ? 'Cadastrar Secretária - Consultório Vida' : 'Editar Secretária - Consultório Vida'">Secretária</title>
+</head>
+<body>
+<main class="container my-4 flex-grow-1">
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h4 class="card-title mb-0 fs-5 fw-bold">
+                        <i class="bi bi-person-workspace me-2"></i>
+                        <span th:text="${secretaria.id == null} ? 'Cadastrar Nova Secretária' : 'Editar Secretária'"></span>
+                    </h4>
+                </div>
+                <div class="card-body p-4">
+
+                    <form th:action="${secretaria.id == null} ? @{/secretarias/save} : @{/secretarias/update}"
+                          th:object="${secretaria}" method="post" novalidate>
+
+                        <input type="hidden" th:field="*{id}">
+
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label for="nome" class="form-label fw-semibold">Nome Completo <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-person"></i></span>
+                                    <input type="text" class="form-control" id="nome" th:field="*{nome}"
+                                           th:errorclass="is-invalid" placeholder="Nome completo da secretária">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('nome')}" th:errors="*{nome}"></div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="cpf" class="form-label fw-semibold">CPF <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-card-heading"></i></span>
+                                    <input type="text" class="form-control" id="cpf" th:field="*{cpf}"
+                                           th:errorclass="is-invalid" placeholder="000.000.000-00">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('cpf')}" th:errors="*{cpf}"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="email" class="form-label fw-semibold">E-mail <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                                    <input type="email" class="form-control" id="email" th:field="*{email}"
+                                           th:errorclass="is-invalid" placeholder="secretaria@consultoriovida.com.br">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="telefone" class="form-label fw-semibold">Telefone <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                                    <input type="text" class="form-control" id="telefone" th:field="*{telefone}"
+                                           th:errorclass="is-invalid" placeholder="(00) 00000-0000">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('telefone')}" th:errors="*{telefone}"></div>
+                            </div>
+
+                            <div class="col-12 mt-4">
+                                <h5 class="h6 text-primary fw-bold border-bottom pb-2 mb-0">
+                                    <i class="bi bi-shield-lock me-1"></i> Credenciais de Acesso
+                                </h5>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="usuarioLogin" class="form-label fw-semibold">
+                                    Login de Acesso <span class="text-danger" th:if="${secretaria.id == null or secretaria.usuario != null}">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-person-lock"></i></span>
+                                    <input type="text" class="form-control" id="usuarioLogin" name="usuario.login"
+                                           th:value="${secretaria.usuario != null ? secretaria.usuario.login : ''}"
+                                           th:classappend="${#fields.hasErrors('usuario.login')} ? 'is-invalid' : ''"
+                                           placeholder="Ex: juliana" autocomplete="username">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('usuario.login')}" th:errors="*{usuario.login}"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="usuarioPassword" class="form-label fw-semibold">
+                                    Senha <span class="text-danger" th:if="${secretaria.id == null}">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-key"></i></span>
+                                    <input type="password" class="form-control" id="usuarioPassword" name="usuario.password"
+                                           th:classappend="${#fields.hasErrors('usuario.password')} ? 'is-invalid' : ''"
+                                           placeholder="Mínimo 3 caracteres" autocomplete="new-password">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('usuario.password')}" th:errors="*{usuario.password}"></div>
+                                <div class="form-text" th:if="${secretaria.id != null}">Deixe em branco para manter a senha atual.</div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a th:href="@{/secretarias/list}" class="btn btn-outline-secondary">
+                                <i class="bi bi-x-circle me-1"></i> Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check-circle me-1"></i> Salvar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

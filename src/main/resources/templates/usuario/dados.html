@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}">
+<html th:replace="~{fragments/layout :: layout(~{::head}, ~{::main})}"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/head :: head(~{::title})}">
     <title>Meus Dados - Consultório Vida</title>
 </head>
@@ -7,8 +9,16 @@
 <main class="container my-4 flex-grow-1">
 
     <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6">
-            <div class="card shadow-sm border-0">
+        <div class="col-lg-8">
+
+            <div th:if="${mensagem != null}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+                <i class="bi bi-check-circle me-1"></i>
+                <span th:text="${mensagem}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+            </div>
+
+            <!-- Resumo da conta autenticada -->
+            <div class="card shadow-sm border-0 mb-4">
                 <div class="card-header bg-primary text-white py-3">
                     <h4 class="card-title mb-0 fs-5 fw-bold">
                         <i class="bi bi-person-circle me-2"></i>Dados do Usuário Autenticado
@@ -46,6 +56,120 @@
                     </dl>
                 </div>
             </div>
+
+            <!-- Edição do próprio perfil (PACIENTE, MEDICO e SECRETARIA) -->
+            <div class="card shadow-sm border-0" th:if="${podeEditarPerfil}" sec:authorize="hasAnyRole('PACIENTE', 'MEDICO', 'SECRETARIA')">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h5 class="card-title mb-0 fw-bold text-primary">
+                        <i class="bi bi-pencil-square me-2"></i>Editar Meu Perfil
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <form th:action="@{/usuario/dados}" th:object="${perfilForm}" method="post" novalidate>
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label for="nome" class="form-label fw-semibold">Nome Completo <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-person"></i></span>
+                                    <input type="text" class="form-control" id="nome" th:field="*{nome}"
+                                           th:errorclass="is-invalid" placeholder="Seu nome completo">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('nome')}" th:errors="*{nome}"></div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="cpf" class="form-label fw-semibold">CPF <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-card-heading"></i></span>
+                                    <input type="text" class="form-control" id="cpf" th:field="*{cpf}"
+                                           th:errorclass="is-invalid" placeholder="000.000.000-00">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('cpf')}" th:errors="*{cpf}"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="email" class="form-label fw-semibold">E-mail <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                                    <input type="email" class="form-control" id="email" th:field="*{email}"
+                                           th:errorclass="is-invalid" placeholder="seu@email.com">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="telefone" class="form-label fw-semibold">Telefone <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                                    <input type="text" class="form-control" id="telefone" th:field="*{telefone}"
+                                           th:errorclass="is-invalid" placeholder="(00) 00000-0000">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('telefone')}" th:errors="*{telefone}"></div>
+                            </div>
+
+                            <div class="col-12" th:if="${ehPaciente}">
+                                <label for="convenio" class="form-label fw-semibold">Convênio</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-shield-check"></i></span>
+                                    <input type="text" class="form-control" id="convenio" th:field="*{convenio}"
+                                           th:errorclass="is-invalid" placeholder="Ex: Unimed, Bradesco Saúde">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('convenio')}" th:errors="*{convenio}"></div>
+                                <div class="form-text">Deixe em branco caso seja atendimento particular.</div>
+                            </div>
+
+                            <div class="col-md-6" th:if="${ehMedico}">
+                                <label for="crm" class="form-label fw-semibold">CRM <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-award"></i></span>
+                                    <input type="text" class="form-control" id="crm" th:field="*{crm}"
+                                           th:errorclass="is-invalid" placeholder="Ex: 123456">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('crm')}" th:errors="*{crm}"></div>
+                            </div>
+
+                            <div class="col-12 mt-4">
+                                <h6 class="text-primary fw-bold border-bottom pb-2 mb-0">
+                                    <i class="bi bi-shield-lock me-1"></i> Credenciais de Acesso
+                                </h6>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="login" class="form-label fw-semibold">Login de Acesso <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-person-lock"></i></span>
+                                    <input type="text" class="form-control" id="login" th:field="*{login}"
+                                           th:errorclass="is-invalid" autocomplete="username">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('login')}" th:errors="*{login}"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="novaSenha" class="form-label fw-semibold">Nova Senha</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-key"></i></span>
+                                    <input type="password" class="form-control" id="novaSenha" th:field="*{novaSenha}"
+                                           th:errorclass="is-invalid" placeholder="Mínimo 3 caracteres" autocomplete="new-password">
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('novaSenha')}" th:errors="*{novaSenha}"></div>
+                                <div class="form-text">Deixe em branco para manter a senha atual.</div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a th:href="@{/consultas/list}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left me-1"></i> Voltar
+                            </a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check-circle me-1"></i> Salvar Alterações
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
         </div>
     </div>
 

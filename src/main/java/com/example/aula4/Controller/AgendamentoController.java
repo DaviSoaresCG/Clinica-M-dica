@@ -2,6 +2,7 @@ package com.example.aula4.Controller;
 
 import com.example.aula4.Model.Agenda;
 import com.example.aula4.Model.Agendamento;
+import com.example.aula4.Model.FormaPagamento;
 import com.example.aula4.Model.Medico;
 import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.StatusAgenda;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
@@ -105,7 +107,11 @@ public class AgendamentoController {
             return "redirect:/agendas/disponiveis";
         }
 
+        BigDecimal valorConsulta = valorConsultaMedicoService.obterValorVigente(agenda.getMedico().getId())
+                .setScale(2, RoundingMode.HALF_UP);
         model.addAttribute("agenda", agenda);
+        model.addAttribute("valorConsulta", valorConsulta);
+        model.addAttribute("formasPagamento", FormaPagamento.values());
         if (ehAdminOuSecretaria(authentication)) {
             model.addAttribute("pacientes", pacienteRepository.pacienteList());
             model.addAttribute("selecionarPaciente", true);
@@ -125,6 +131,8 @@ public class AgendamentoController {
     @PostMapping("/agendar")
     public String agendar(@RequestParam(name = "agendaId", required = false) Long agendaId,
                           @RequestParam(name = "pacienteId", required = false) Long pacienteId,
+                          @RequestParam(name = "formaPagamento", required = false) FormaPagamento formaPagamento,
+                          @RequestParam(name = "valorPago", required = false) BigDecimal valorPago,
                           Authentication authentication,
                           RedirectAttributes attributes) {
         Long pacienteAlvoId = pacienteId;
@@ -138,13 +146,18 @@ public class AgendamentoController {
         }
 
         try {
-            agendamentoService.agendar(agendaId, pacienteAlvoId);
+            agendamentoService.agendar(agendaId, pacienteAlvoId, formaPagamento, valorPago);
             attributes.addFlashAttribute("mensagem",
                     "Agendamento realizado com sucesso! A consulta será registrada após confirmação de presença na clínica.");
             return "redirect:/agendamentos/list";
-        } catch (IllegalArgumentException | IllegalStateException ex) {
+        } catch (IllegalStateException ex) {
             attributes.addFlashAttribute("erro", ex.getMessage());
             return "redirect:/agendas/disponiveis";
+        } catch (IllegalArgumentException ex) {
+            attributes.addFlashAttribute("erro", ex.getMessage());
+            return agendaId != null
+                    ? "redirect:/agendamentos/novo/" + agendaId
+                    : "redirect:/agendas/disponiveis";
         }
     }
 
@@ -168,10 +181,11 @@ public class AgendamentoController {
             return "redirect:/agendamentos/list";
         }
 
-        BigDecimal valorVigente = valorConsultaMedicoService.obterValorVigente(
-                agendamento.getAgenda().getMedico().getId());
+        BigDecimal valorPadrao = agendamento.getValorPago() != null
+                ? agendamento.getValorPago()
+                : valorConsultaMedicoService.obterValorVigente(agendamento.getAgenda().getMedico().getId());
         model.addAttribute("agendamento", agendamento);
-        model.addAttribute("valorPadrao", valorVigente);
+        model.addAttribute("valorPadrao", valorPadrao);
         return "agendamento/confirmar";
     }
 

@@ -80,6 +80,9 @@ public class MedicoController {
                                BindingResult result,
                                RedirectAttributes attributes) {
         Medico existente = medico.getId() != null ? repository.medico(medico.getId()) : null;
+        if (existente == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico não encontrado.");
+        }
         usuarioService.prepararAtualizacaoUsuario(medico, existente, UsuarioService.PERFIL_MEDICO, result);
         if (result.hasErrors()) {
             return new ModelAndView("medico/form");

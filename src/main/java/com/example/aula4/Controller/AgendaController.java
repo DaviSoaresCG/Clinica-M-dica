@@ -7,6 +7,7 @@ import com.example.aula4.Repository.MedicoRepository;
 import com.example.aula4.Security.SegurancaService;
 import com.example.aula4.Service.AgendaService;
 import com.example.aula4.Service.AgendamentoService;
+import com.example.aula4.Service.ValorConsultaMedicoService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -29,15 +30,18 @@ public class AgendaController {
 
     private final AgendaService agendaService;
     private final AgendamentoService agendamentoService;
+    private final ValorConsultaMedicoService valorConsultaMedicoService;
     private final MedicoRepository medicoRepository;
     private final SegurancaService segurancaService;
 
     public AgendaController(AgendaService agendaService,
                             AgendamentoService agendamentoService,
+                            ValorConsultaMedicoService valorConsultaMedicoService,
                             MedicoRepository medicoRepository,
                             SegurancaService segurancaService) {
         this.agendaService = agendaService;
         this.agendamentoService = agendamentoService;
+        this.valorConsultaMedicoService = valorConsultaMedicoService;
         this.medicoRepository = medicoRepository;
         this.segurancaService = segurancaService;
     }
@@ -54,6 +58,8 @@ public class AgendaController {
                 : agendaService.filtrar(escopo.medicoAlvoId(), data, StatusAgenda.DISPONIVEL);
 
         model.addAttribute("agendas", agendas);
+        model.addAttribute("valoresVigentesPorMedico", valorConsultaMedicoService.mapearValoresVigentesPorMedico());
+        model.addAttribute("valorPadraoFallback", ValorConsultaMedicoService.VALOR_PADRAO_FALLBACK);
         preencherFiltroMedico(model, escopo);
         model.addAttribute("dataFiltro", data);
         return "agenda/disponiveis";

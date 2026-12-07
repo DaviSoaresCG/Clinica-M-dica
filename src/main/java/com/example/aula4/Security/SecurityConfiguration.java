@@ -20,8 +20,7 @@ public class SecurityConfiguration {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
-                        .requestMatchers("/pacientes/form").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/pacientes/save").permitAll()
+                        .requestMatchers("/pacientes/form", "/pacientes/save").hasRole("SECRETARIA")
                         .requestMatchers("/pacientes/remove/**").hasRole("ADMIN")
                         .requestMatchers(
                                 "/pacientes/list",
@@ -30,16 +29,25 @@ public class SecurityConfiguration {
                         ).hasAnyRole("ADMIN", "SECRETARIA")
                         .requestMatchers("/pacientes/historico/**", "/pacientes/meu-historico").authenticated()
                         .requestMatchers("/valores/**").hasAnyRole("ADMIN", "SECRETARIA")
+                        .requestMatchers("/medicos/form", "/medicos/save").hasRole("SECRETARIA")
                         .requestMatchers("/medicos/remove/**").hasRole("ADMIN")
                         .requestMatchers(
                                 "/medicos/list",
-                                "/medicos/form",
-                                "/medicos/save",
                                 "/medicos/edit/**",
                                 "/medicos/update"
                         ).hasAnyRole("ADMIN", "SECRETARIA")
                         .requestMatchers("/medicos/historico/**", "/medicos/meu-historico")
                         .hasAnyRole("ADMIN", "SECRETARIA", "MEDICO")
+                        .requestMatchers(
+                                "/secretarias/edit/**",
+                                "/secretarias/update",
+                                "/secretarias/remove/**"
+                        ).hasRole("ADMIN")
+                        .requestMatchers(
+                                "/secretarias/list",
+                                "/secretarias/form",
+                                "/secretarias/save"
+                        ).hasAnyRole("ADMIN", "SECRETARIA")
                         .requestMatchers(
                                 "/consultas/form",
                                 "/consultas/save",
@@ -61,6 +69,8 @@ public class SecurityConfiguration {
                                 "/agendamentos/cancelar/**"
                         ).hasAnyRole("ADMIN", "SECRETARIA", "PACIENTE")
                         .requestMatchers("/agendamentos/list").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/usuario/dados")
+                        .hasAnyRole("PACIENTE", "MEDICO", "SECRETARIA")
                         .anyRequest().authenticated() // demais requisições (/consultas/list, /medicos/list, /usuario/dados, etc.)
                 )
                 .formLogin(form -> form

@@ -3,6 +3,7 @@ package com.example.aula4.Service;
 import com.example.aula4.Model.Agenda;
 import com.example.aula4.Model.Agendamento;
 import com.example.aula4.Model.Consulta;
+import com.example.aula4.Model.FormaPagamento;
 import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.Pessoa;
 import com.example.aula4.Model.StatusAgenda;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -97,7 +99,7 @@ public class AgendamentoService {
     }
 
     @Transactional
-    public Agendamento agendar(Long agendaId, Long pacienteId) {
+    public Agendamento agendar(Long agendaId, Long pacienteId, FormaPagamento formaPagamento, BigDecimal valorPago) {
         if (agendaId == null) {
             throw new IllegalArgumentException("Selecione um horário da agenda.");
         }
@@ -117,11 +119,29 @@ public class AgendamentoService {
             throw new IllegalStateException("Este horário não está disponível para agendamento.");
         }
 
+        if (formaPagamento == null) {
+            throw new IllegalArgumentException("Informe a forma de pagamento para concluir o agendamento.");
+        }
+        if (valorPago == null || valorPago.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Informe o valor total pago para concluir o agendamento.");
+        }
+
+        BigDecimal valorConsulta = valorConsultaMedicoService.obterValorVigente(agenda.getMedico().getId())
+                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal valorPagoNormalizado = valorPago.setScale(2, RoundingMode.HALF_UP);
+        if (valorPagoNormalizado.compareTo(valorConsulta) != 0) {
+            throw new IllegalArgumentException(
+                    "O valor pago (R$ " + valorPagoNormalizado + ") não corresponde ao valor da consulta (R$ "
+                            + valorConsulta + "). O agendamento não pode ser concluído.");
+        }
+
         agenda.setStatus(StatusAgenda.AGENDADO);
         agendaRepository.save(agenda);
 
         Agendamento agendamento = new Agendamento(agenda, paciente);
         agendamento.setStatus(StatusAgendamento.AGENDADO);
+        agendamento.setFormaPagamento(formaPagamento);
+        agendamento.setValorPago(valorPagoNormalizado);
         return agendamentoRepository.save(agendamento);
     }
 
@@ -142,9 +162,10 @@ public class AgendamentoService {
                     "A confirmação de presença só pode ser realizada no dia do agendamento (" + dataAgendada + ").");
         }
 
-        BigDecimal valorVigente = valorConsultaMedicoService.obterValorVigente(
-                agendamento.getAgenda().getMedico().getId());
-        BigDecimal valorConsulta = valor != null ? valor : valorVigente;
+        BigDecimal valorPadrao = agendamento.getValorPago() != null
+                ? agendamento.getValorPago()
+                : valorConsultaMedicoService.obterValorVigente(agendamento.getAgenda().getMedico().getId());
+        BigDecimal valorConsulta = valor != null ? valor : valorPadrao;
         if (valorConsulta.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("O valor da consulta deve ser maior que zero.");
         }
