@@ -35,6 +35,21 @@ public class PerfilUsuarioForm {
         return form;
     }
 
+    public void normalizar() {
+        this.nome = trimOuVazio(this.nome);
+        this.cpf = trimOuVazio(this.cpf);
+        this.email = trimOuVazio(this.email);
+        this.telefone = trimOuVazio(this.telefone);
+        this.convenio = trimOuVazio(this.convenio);
+        this.crm = trimOuVazio(this.crm);
+        this.login = trimOuVazio(this.login);
+        this.novaSenha = this.novaSenha != null ? this.novaSenha : "";
+    }
+
+    private static String trimOuVazio(String valor) {
+        return valor != null ? valor.trim() : "";
+    }
+
     public String getNome() {
         return nome;
     }

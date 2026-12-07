@@ -5,19 +5,12 @@ import com.example.aula4.Model.Paciente;
 import com.example.aula4.Model.PerfilUsuarioForm;
 import com.example.aula4.Model.PessoaFisica;
 import com.example.aula4.Model.Usuario;
-import com.example.aula4.Repository.UsuarioRepository;
-import com.example.aula4.Service.UsuarioDetailsService;
+import com.example.aula4.Security.SegurancaService;
 import com.example.aula4.Service.UsuarioService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
@@ -32,17 +25,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/usuario")
 public class UsuarioController {
 
-    private final UsuarioRepository repository;
+    private final SegurancaService segurancaService;
     private final UsuarioService usuarioService;
-    private final UsuarioDetailsService usuarioDetailsService;
-    private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
-    public UsuarioController(UsuarioRepository repository,
-                             UsuarioService usuarioService,
-                             UsuarioDetailsService usuarioDetailsService) {
-        this.repository = repository;
+    public UsuarioController(SegurancaService segurancaService, UsuarioService usuarioService) {
+        this.segurancaService = segurancaService;
         this.usuarioService = usuarioService;
-        this.usuarioDetailsService = usuarioDetailsService;
     }
 
     @GetMapping("/dados")
@@ -67,14 +55,18 @@ public class UsuarioController {
             throw new AccessDeniedException("Este usuário não possui perfil pessoal editável nesta tela.");
         }
 
-        boolean loginAlterado = usuarioService.atualizarProprioPerfil(usuario, perfilForm, result);
-        if (result.hasErrors()) {
+        UsuarioService.ResultadoAtualizacaoPerfil resultado =
+                usuarioService.atualizarProprioPerfil(usuario, perfilForm, result);
+        if (!resultado.sucesso()) {
             preencherAtributosPerfil(usuario, perfilForm, model);
             return "usuario/dados";
         }
 
-        if (loginAlterado) {
-            atualizarSessaoAutenticada(usuario.getLogin(), authentication, request, response);
+        if (resultado.loginAlterado()) {
+            segurancaService.atualizarSessaoAutenticada(usuario.getLogin(), authentication, request, response);
+        }
+        if (resultado.loginAlterado() || resultado.senhaAlterada()) {
+            segurancaService.invalidarCookieRememberMe(request, response);
         }
 
         attributes.addFlashAttribute("mensagem", "Perfil atualizado com sucesso.");
@@ -82,7 +74,7 @@ public class UsuarioController {
     }
 
     private Usuario carregarUsuarioLogado(Authentication authentication) {
-        Usuario usuario = repository.findByLogin(authentication.getName()).orElseThrow();
+        Usuario usuario = segurancaService.obterUsuarioLogado(authentication).orElseThrow();
         usuario.getPerfis().size();
         return usuario;
     }
@@ -93,23 +85,5 @@ public class UsuarioController {
         model.addAttribute("podeEditarPerfil", usuario.getPessoa() instanceof PessoaFisica);
         model.addAttribute("ehPaciente", usuario.getPessoa() instanceof Paciente);
         model.addAttribute("ehMedico", usuario.getPessoa() instanceof Medico);
-    }
-
-    private void atualizarSessaoAutenticada(String novoLogin,
-                                            Authentication autenticacaoAtual,
-                                            HttpServletRequest request,
-                                            HttpServletResponse response) {
-        UserDetails novosDetalhes = usuarioDetailsService.loadUserByUsername(novoLogin);
-        UsernamePasswordAuthenticationToken novaAutenticacao = new UsernamePasswordAuthenticationToken(
-                novosDetalhes,
-                autenticacaoAtual.getCredentials(),
-                novosDetalhes.getAuthorities()
-        );
-        novaAutenticacao.setDetails(autenticacaoAtual.getDetails());
-
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(novaAutenticacao);
-        SecurityContextHolder.setContext(context);
-        securityContextRepository.saveContext(context, request, response);
     }
 }

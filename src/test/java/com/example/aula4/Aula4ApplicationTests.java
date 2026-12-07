@@ -1794,6 +1794,30 @@ class Aula4ApplicationTests {
         mockMvc.perform(get("/medicos/edit/1").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk());
 
+        // ADMIN NÃO consegue burlar criação via /update sem id ou com id inexistente (404)
+        mockMvc.perform(post("/pacientes/update")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("nome", "Paciente Bypass")
+                        .param("cpf", "12345678901")
+                        .param("email", "bypass@email.com")
+                        .param("telefone", "63991112222")
+                        .param("usuario.login", "bypass.pac")
+                        .param("usuario.password", "123"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/medicos/update")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("id", "999999")
+                        .param("nome", "Dr. Bypass")
+                        .param("cpf", "12345678902")
+                        .param("crm", "112233")
+                        .param("email", "bypass@med.com")
+                        .param("telefone", "63991112223")
+                        .param("usuario.login", "bypass.med")
+                        .param("usuario.password", "123"))
+                .andExpect(status().isNotFound());
+
         // SECRETARIA vê botões e acessa ambos os formulários de cadastro
         mockMvc.perform(get("/pacientes/list").with(user("secretaria").roles("SECRETARIA")))
                 .andExpect(status().isOk())
@@ -1834,6 +1858,33 @@ class Aula4ApplicationTests {
 
         mockMvc.perform(formLogin("/login").user("juliana.sec").password("123"))
                 .andExpect(authenticated().withUsername("juliana.sec").withRoles("SECRETARIA"));
+
+        // Busca na listagem de secretárias por nome e por CPF
+        mockMvc.perform(get("/secretarias/list").param("busca", "Juliana").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Juliana Recepção")))
+                .andExpect(content().string(not(containsString("Secretária Ana Beatriz"))));
+
+        mockMvc.perform(get("/secretarias/list").param("busca", "11223344556").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Juliana Recepção")))
+                .andExpect(content().string(not(containsString("Secretária Ana Beatriz"))));
+
+        // Validação no cadastro de secretária (dados inválidos, login duplicado e senha vazia)
+        mockMvc.perform(post("/secretarias/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("nome", "")
+                        .param("cpf", "123")
+                        .param("email", "invalido")
+                        .param("telefone", "")
+                        .param("usuario.login", "davi")
+                        .param("usuario.password", ""))
+                .andExpect(status().isOk())
+                .andExpect(view().name("secretaria/form"))
+                .andExpect(model().hasErrors())
+                .andExpect(model().attributeHasFieldErrors("secretaria",
+                        "nome", "cpf", "email", "telefone", "usuario.login", "usuario.password"));
 
         // SECRETARIA lista (sem botões de editar/excluir) e cadastra outra secretária
         mockMvc.perform(get("/secretarias/list").with(user("secretaria").roles("SECRETARIA")))
@@ -1991,6 +2042,7 @@ class Aula4ApplicationTests {
                         .param("novaSenha", "nova123"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/usuario/dados"))
+                .andExpect(cookie().maxAge("remember-me", 0))
                 .andExpect(flash().attributeExists("mensagem"));
 
         // Na mesma sessão (sem relogar), o novo login já está ativo e rotas autenticadas funcionam
@@ -2029,7 +2081,7 @@ class Aula4ApplicationTests {
                 .andExpect(content().string(containsString("name=\"crm\"")))
                 .andExpect(content().string(not(containsString("name=\"convenio\""))));
 
-        // Validação: CRM vazio, e-mail inválido, CPF inválido, login duplicado e senha curta retornam erros
+        // Validação: CRM vazio, e-mail inválido, CPF inválido, login duplicado e senha curta retornam erros preservando inputs
         mockMvc.perform(post("/usuario/dados")
                         .session(sessaoMed)
                         .with(csrf())
@@ -2044,7 +2096,10 @@ class Aula4ApplicationTests {
                 .andExpect(view().name("usuario/dados"))
                 .andExpect(model().hasErrors())
                 .andExpect(model().attributeHasFieldErrors("perfilForm",
-                        "nome", "cpf", "email", "telefone", "crm", "login", "novaSenha"));
+                        "nome", "cpf", "email", "telefone", "crm", "login", "novaSenha"))
+                .andExpect(content().string(containsString("value=\"invalido\"")))
+                .andExpect(content().string(containsString("value=\"123\"")))
+                .andExpect(content().string(containsString("value=\"davi\"")));
 
         mockMvc.perform(post("/usuario/dados")
                         .session(sessaoMed)

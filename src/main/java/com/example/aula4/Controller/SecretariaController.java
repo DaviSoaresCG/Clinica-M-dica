@@ -68,9 +68,6 @@ public class SecretariaController {
     public ModelAndView edit(@PathVariable("id") Long id) {
         Secretaria secretaria = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Secretária não encontrada."));
-        if (secretaria.getUsuario() == null) {
-            secretaria.setUsuario(new Usuario());
-        }
         ModelAndView mv = new ModelAndView("secretaria/form");
         mv.addObject("secretaria", secretaria);
         return mv;

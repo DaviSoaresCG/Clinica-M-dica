@@ -124,64 +124,62 @@ public class UsuarioService {
     }
 
     @Transactional
-    public boolean atualizarProprioPerfil(Usuario usuario, PerfilUsuarioForm form, BindingResult result) {
-        String loginInformado = form.getLogin() != null ? form.getLogin().trim() : "";
-        String novaSenha = form.getNovaSenha() != null ? form.getNovaSenha() : "";
-        String nome = form.getNome() != null ? form.getNome().trim() : "";
-        String cpf = form.getCpf() != null ? form.getCpf().trim() : "";
-        String email = form.getEmail() != null ? form.getEmail().trim() : "";
-        String telefone = form.getTelefone() != null ? form.getTelefone().trim() : "";
-        String convenio = form.getConvenio() != null ? form.getConvenio().trim() : "";
-        String crm = form.getCrm() != null ? form.getCrm().trim() : "";
+    public ResultadoAtualizacaoPerfil atualizarProprioPerfil(Usuario usuario,
+                                                             PerfilUsuarioForm form,
+                                                             BindingResult result) {
+        form.normalizar();
 
-        validarLogin(loginInformado, usuario.getId(), "login", result);
-        validarSenhaOpcional(novaSenha, "novaSenha", result);
+        validarLogin(form.getLogin(), usuario.getId(), "login", result);
+        validarSenhaOpcional(form.getNovaSenha(), "novaSenha", result);
 
         Pessoa pessoa = usuario.getPessoa();
         if (pessoa != null) {
-            validarCampoEntidade(Pessoa.class, "email", email, "email", result);
-            validarCampoEntidade(Pessoa.class, "telefone", telefone, "telefone", result);
+            validarCampoEntidade(Pessoa.class, "email", form.getEmail(), "email", result);
+            validarCampoEntidade(Pessoa.class, "telefone", form.getTelefone(), "telefone", result);
         }
         if (pessoa instanceof PessoaFisica) {
-            validarCampoEntidade(PessoaFisica.class, "nome", nome, "nome", result);
-            validarCampoEntidade(PessoaFisica.class, "cpf", cpf, "cpf", result);
+            validarCampoEntidade(PessoaFisica.class, "nome", form.getNome(), "nome", result);
+            validarCampoEntidade(PessoaFisica.class, "cpf", form.getCpf(), "cpf", result);
         }
         if (pessoa instanceof Paciente) {
-            validarCampoEntidade(Paciente.class, "convenio", convenio, "convenio", result);
+            validarCampoEntidade(Paciente.class, "convenio", form.getConvenio(), "convenio", result);
         }
         if (pessoa instanceof Medico) {
-            validarCampoEntidade(Medico.class, "crm", crm, "crm", result);
+            validarCampoEntidade(Medico.class, "crm", form.getCrm(), "crm", result);
         }
 
         if (result.hasErrors()) {
-            form.setLogin(loginInformado);
             form.setNovaSenha("");
-            return false;
+            return new ResultadoAtualizacaoPerfil(false, false, false);
         }
 
-        boolean loginAlterado = !loginInformado.equals(usuario.getLogin());
-        usuario.setLogin(loginInformado);
-        if (!novaSenha.isBlank()) {
-            usuario.setPassword(passwordEncoder.encode(novaSenha));
+        boolean loginAlterado = !form.getLogin().equals(usuario.getLogin());
+        boolean senhaAlterada = !form.getNovaSenha().isBlank();
+        usuario.setLogin(form.getLogin());
+        if (senhaAlterada) {
+            usuario.setPassword(passwordEncoder.encode(form.getNovaSenha()));
         }
 
         if (pessoa != null) {
-            pessoa.setEmail(email);
-            pessoa.setTelefone(telefone);
+            pessoa.setEmail(form.getEmail());
+            pessoa.setTelefone(form.getTelefone());
         }
         if (pessoa instanceof PessoaFisica pf) {
-            pf.setNome(nome);
-            pf.setCpf(cpf);
+            pf.setNome(form.getNome());
+            pf.setCpf(form.getCpf());
         }
         if (pessoa instanceof Paciente paciente) {
-            paciente.setConvenio(convenio);
+            paciente.setConvenio(form.getConvenio());
         }
         if (pessoa instanceof Medico medico) {
-            medico.setCrm(crm);
+            medico.setCrm(form.getCrm());
         }
 
         usuarioRepository.saveAndFlush(usuario);
-        return loginAlterado;
+        return new ResultadoAtualizacaoPerfil(true, loginAlterado, senhaAlterada);
+    }
+
+    public record ResultadoAtualizacaoPerfil(boolean sucesso, boolean loginAlterado, boolean senhaAlterada) {
     }
 
     private <T> void validarCampoEntidade(Class<T> beanType,
