@@ -8,6 +8,13 @@
 
     <div class="row justify-content-center">
         <div class="col-lg-7">
+
+            <div th:if="${erro != null}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                <span th:text="${erro}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+            </div>
+
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-primary text-white py-3">
                     <h4 class="card-title mb-0 fs-5 fw-bold">
@@ -26,10 +33,15 @@
 
                             <dt class="col-sm-4 text-muted">Horário</dt>
                             <dd class="col-sm-8 fw-semibold" th:text="${#temporals.format(agenda.horario, 'HH:mm')}"></dd>
+
+                            <dt class="col-sm-4 text-muted">Valor da Consulta</dt>
+                            <dd class="col-sm-8 fw-bold text-success"
+                                th:text="${'R$ ' + #numbers.formatDecimal(valorConsulta, 1, 2, 'POINT')}"></dd>
                         </dl>
                     </div>
 
-                    <form th:action="@{/agendamentos/agendar}" method="post">
+                    <form id="formAgendamento" th:action="@{/agendamentos/agendar}" method="post" novalidate
+                          th:attr="data-valor-consulta=${valorConsulta}">
                         <input type="hidden" name="agendaId" th:value="${agenda.id}">
 
                         <div class="mb-4" th:if="${selecionarPaciente}">
@@ -44,6 +56,9 @@
                                     </option>
                                 </select>
                             </div>
+                            <div id="erroPaciente" class="invalid-feedback d-none">
+                                Selecione um paciente antes de prosseguir para o pagamento.
+                            </div>
                         </div>
 
                         <div class="mb-4" th:if="${!selecionarPaciente and pacienteLogado != null}">
@@ -54,22 +69,166 @@
 
                         <div class="alert alert-info small mb-4">
                             <i class="bi bi-info-circle me-1"></i>
-                            Este agendamento reserva o horário na agenda. A consulta só será registrada após a confirmação de sua presença na clínica.
+                            Para concluir o agendamento, informe a forma de pagamento e o valor pago correspondente ao valor da consulta. A consulta será registrada após a confirmação de presença na clínica.
                         </div>
 
                         <div class="d-flex justify-content-end gap-2">
                             <a th:href="@{/agendas/disponiveis}" class="btn btn-outline-secondary">
                                 <i class="bi bi-arrow-left me-1"></i> Voltar
                             </a>
-                            <button type="submit" class="btn btn-primary px-4">
-                                <i class="bi bi-check-circle me-1"></i> Confirmar Agendamento
+                            <button type="button" id="btnAbrirModalPagamento" class="btn btn-primary px-4">
+                                <i class="bi bi-credit-card me-1"></i> Confirmar Agendamento
                             </button>
+                        </div>
+
+                        <!-- Modal de Pagamento -->
+                        <div class="modal fade" id="modalPagamentoAgendamento" tabindex="-1"
+                             aria-labelledby="modalPagamentoLabel" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content border-0 shadow">
+                                    <div class="modal-header bg-primary text-white">
+                                        <h5 class="modal-title fw-bold" id="modalPagamentoLabel">
+                                            <i class="bi bi-cash-coin me-2"></i>Informar Pagamento do Agendamento
+                                        </h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                                    </div>
+                                    <div class="modal-body p-4">
+                                        <div class="alert alert-light border d-flex justify-content-between align-items-center mb-3">
+                                            <span class="small text-muted fw-semibold">Valor da Consulta:</span>
+                                            <span class="h5 mb-0 fw-bold text-success"
+                                                  th:text="${'R$ ' + #numbers.formatDecimal(valorConsulta, 1, 2, 'POINT')}"></span>
+                                        </div>
+
+                                        <div id="erroPagamentoModal" class="alert alert-danger small d-none" role="alert"></div>
+
+                                        <div class="mb-3">
+                                            <label for="formaPagamento" class="form-label fw-semibold">
+                                                Forma de Pagamento <span class="text-danger">*</span>
+                                            </label>
+                                            <select id="formaPagamento" name="formaPagamento" class="form-select" required>
+                                                <option value="">Selecione a forma de pagamento...</option>
+                                                <option th:each="fp : ${formasPagamento}"
+                                                        th:value="${fp.name()}"
+                                                        th:text="${fp.descricao}">
+                                                </option>
+                                            </select>
+                                        </div>
+
+                                        <div class="mb-2">
+                                            <label for="valorPago" class="form-label fw-semibold">
+                                                Total Pago (R$) <span class="text-danger">*</span>
+                                            </label>
+                                            <div class="input-group">
+                                                <span class="input-group-text">R$</span>
+                                                <input type="number" step="0.01" min="0.01" id="valorPago" name="valorPago"
+                                                       class="form-control" placeholder="0.00" required>
+                                            </div>
+                                            <div class="form-text">
+                                                O valor pago deve ser exatamente igual ao valor da consulta (<span th:text="${'R$ ' + #numbers.formatDecimal(valorConsulta, 1, 2, 'POINT')}"></span>).
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer bg-light">
+                                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                                            Cancelar
+                                        </button>
+                                        <button type="submit" id="btnConfirmarPagamento" class="btn btn-success px-4">
+                                            <i class="bi bi-check-circle me-1"></i> Finalizar Agendamento
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </form>
                 </div>
             </div>
         </div>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const form = document.getElementById('formAgendamento');
+            const btnAbrir = document.getElementById('btnAbrirModalPagamento');
+            const modalEl = document.getElementById('modalPagamentoAgendamento');
+            const pacienteSelect = document.getElementById('pacienteId');
+            const erroPaciente = document.getElementById('erroPaciente');
+            const formaSelect = document.getElementById('formaPagamento');
+            const valorPagoInput = document.getElementById('valorPago');
+            const erroModal = document.getElementById('erroPagamentoModal');
+
+            if (!form || !btnAbrir || !modalEl) {
+                return;
+            }
+
+            const valorEsperadoCentavos = Math.round(parseFloat(form.dataset.valorConsulta) * 100);
+            const valorFormatado = (valorEsperadoCentavos / 100).toFixed(2);
+            const modal = new bootstrap.Modal(modalEl);
+
+            function limparErroModal() {
+                erroModal.textContent = '';
+                erroModal.classList.add('d-none');
+                formaSelect.classList.remove('is-invalid');
+                valorPagoInput.classList.remove('is-invalid');
+            }
+
+            function mostrarErroModal(mensagem) {
+                erroModal.textContent = mensagem;
+                erroModal.classList.remove('d-none');
+            }
+
+            btnAbrir.addEventListener('click', function () {
+                if (pacienteSelect && !pacienteSelect.value) {
+                    pacienteSelect.classList.add('is-invalid');
+                    if (erroPaciente) {
+                        erroPaciente.classList.remove('d-none');
+                        erroPaciente.classList.add('d-block');
+                    }
+                    pacienteSelect.focus();
+                    return;
+                }
+                if (pacienteSelect) {
+                    pacienteSelect.classList.remove('is-invalid');
+                }
+                if (erroPaciente) {
+                    erroPaciente.classList.add('d-none');
+                    erroPaciente.classList.remove('d-block');
+                }
+                limparErroModal();
+                modal.show();
+            });
+
+            form.addEventListener('submit', function (event) {
+                limparErroModal();
+
+                if (!formaSelect.value) {
+                    event.preventDefault();
+                    formaSelect.classList.add('is-invalid');
+                    mostrarErroModal('Selecione a forma de pagamento para concluir o agendamento.');
+                    return;
+                }
+
+                const valorDigitado = parseFloat((valorPagoInput.value || '').replace(',', '.'));
+                const valorDigitadoCentavos = Math.round(valorDigitado * 100);
+
+                if (Number.isNaN(valorDigitado) || valorDigitado <= 0) {
+                    event.preventDefault();
+                    valorPagoInput.classList.add('is-invalid');
+                    mostrarErroModal('Informe um valor pago válido.');
+                    return;
+                }
+
+                if (valorDigitadoCentavos !== valorEsperadoCentavos) {
+                    event.preventDefault();
+                    valorPagoInput.classList.add('is-invalid');
+                    mostrarErroModal(
+                        'O valor pago (R$ ' + (valorDigitadoCentavos / 100).toFixed(2) +
+                        ') não bate com o valor da consulta (R$ ' + valorFormatado +
+                        '). Não é possível concluir o agendamento.'
+                    );
+                }
+            });
+        });
+    </script>
 
 </main>
 </body>

@@ -5,10 +5,10 @@ INSERT INTO perfil (nome) VALUES ('PACIENTE');
 
 INSERT INTO usuario (login, password, ativo) VALUES ('admin', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
 INSERT INTO usuario (login, password, ativo) VALUES ('secretaria', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
-INSERT INTO usuario (login, password, ativo) VALUES ('laura', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
-INSERT INTO usuario (login, password, ativo) VALUES ('carlos', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
-INSERT INTO usuario (login, password, ativo) VALUES ('davi', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
-INSERT INTO usuario (login, password, ativo) VALUES ('maria', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('medico1', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('medico2', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('paciente1', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
+INSERT INTO usuario (login, password, ativo) VALUES ('paciente2', '$2a$10$q4kh3aImFBW/rEA4/3Vo7eyJ0WVin5dyyCdWQDw9oWcsiMXkW8bfa', true);
 
 INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (1, 1);
 INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES (2, 2);
