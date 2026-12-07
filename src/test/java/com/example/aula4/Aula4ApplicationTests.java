@@ -1916,4 +1916,208 @@ class Aula4ApplicationTests {
             mockMvc.perform(get("/secretarias/remove/6").with(auth)).andExpect(status().isForbidden());
         }
     }
+
+    // --- TESTES DA ISSUE #12: EDIÇÃO DO PRÓPRIO PERFIL (PACIENTE, MEDICO E SECRETARIA) ---
+
+    @Test
+    void testEdicaoProprioPerfilPacienteMedicoESecretariaComTrocaDeLoginESenha() throws Exception {
+        // Cria 3 contas dedicadas (paciente, médico e secretária) via SECRETARIA para não alterar logins do seed
+        mockMvc.perform(post("/pacientes/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("nome", "Paciente Perfil")
+                        .param("cpf", "10120230344")
+                        .param("email", "pac.perfil@email.com")
+                        .param("telefone", "63991110001")
+                        .param("convenio", "Unimed")
+                        .param("usuario.login", "pacperfil")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection());
+
+        Paciente pac = pacienteRepository.buscar("Paciente Perfil").stream().findFirst().orElseThrow();
+        Long pacUsuarioId = pac.getUsuario().getId();
+
+        mockMvc.perform(post("/medicos/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("nome", "Dr. Medico Perfil")
+                        .param("cpf", "20230340455")
+                        .param("crm", "556677")
+                        .param("email", "med.perfil@medicina.com")
+                        .param("telefone", "63991110002")
+                        .param("usuario.login", "medperfil")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection());
+
+        Medico med = medicoRepository.buscar("556677").stream().findFirst().orElseThrow();
+
+        mockMvc.perform(post("/secretarias/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
+                        .with(csrf())
+                        .param("nome", "Secretaria Perfil")
+                        .param("cpf", "30340450566")
+                        .param("email", "sec.perfil@consultoriovida.com.br")
+                        .param("telefone", "63991110003")
+                        .param("usuario.login", "secperfil")
+                        .param("usuario.password", "123"))
+                .andExpect(status().is3xxRedirection());
+
+        Secretaria sec = secretariaRepository.buscar("Secretaria Perfil").stream().findFirst().orElseThrow();
+
+        // 1. PACIENTE edita próprio perfil, troca login e senha e tenta manipular campos sensíveis (ignorados)
+        var loginPac = mockMvc.perform(formLogin("/login").user("pacperfil").password("123"))
+                .andExpect(authenticated().withUsername("pacperfil"))
+                .andReturn();
+        MockHttpSession sessaoPac = (MockHttpSession) loginPac.getRequest().getSession(false);
+
+        mockMvc.perform(get("/usuario/dados").session(sessaoPac))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Editar Meu Perfil")))
+                .andExpect(content().string(containsString("name=\"convenio\"")))
+                .andExpect(content().string(not(containsString("name=\"crm\""))));
+
+        mockMvc.perform(post("/usuario/dados")
+                        .session(sessaoPac)
+                        .with(csrf())
+                        .param("id", "1")
+                        .param("ativo", "false")
+                        .param("perfis", "ADMIN")
+                        .param("nome", "Paciente Perfil Atualizado")
+                        .param("cpf", "10120230344")
+                        .param("email", "pac.novo@email.com")
+                        .param("telefone", "63991119991")
+                        .param("convenio", "Bradesco Saúde")
+                        .param("login", "pacperfil.novo")
+                        .param("novaSenha", "nova123"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/usuario/dados"))
+                .andExpect(flash().attributeExists("mensagem"));
+
+        // Na mesma sessão (sem relogar), o novo login já está ativo e rotas autenticadas funcionam
+        mockMvc.perform(get("/usuario/dados").session(sessaoPac))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("pacperfil.novo")))
+                .andExpect(content().string(containsString("pac.novo@email.com")))
+                .andExpect(content().string(containsString("Bradesco Saúde")));
+
+        mockMvc.perform(get("/pacientes/meu-historico").session(sessaoPac))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/pacientes/historico/" + pac.getId()));
+
+        // Garante preservação de ID, status ativo e perfis (sem escalação para ADMIN)
+        transactionTemplate.executeWithoutResult(status -> {
+            Usuario uPac = usuarioRepository.findById(pacUsuarioId).orElseThrow();
+            assertEquals("pacperfil.novo", uPac.getLogin());
+            assertTrue(uPac.isAtivo());
+            assertEquals(1, uPac.getPerfis().size());
+            assertEquals("PACIENTE", uPac.getPerfis().get(0).getNome());
+        });
+
+        mockMvc.perform(formLogin("/login").user("pacperfil.novo").password("nova123"))
+                .andExpect(authenticated().withUsername("pacperfil.novo").withRoles("PACIENTE"));
+        mockMvc.perform(formLogin("/login").user("pacperfil").password("123"))
+                .andExpect(unauthenticated());
+
+        // 2. MEDICO edita próprio perfil (incluindo CRM e login) mantendo a senha atual quando novaSenha fica vazia
+        var loginMed = mockMvc.perform(formLogin("/login").user("medperfil").password("123"))
+                .andExpect(authenticated().withUsername("medperfil"))
+                .andReturn();
+        MockHttpSession sessaoMed = (MockHttpSession) loginMed.getRequest().getSession(false);
+
+        mockMvc.perform(get("/usuario/dados").session(sessaoMed))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"crm\"")))
+                .andExpect(content().string(not(containsString("name=\"convenio\""))));
+
+        // Validação: CRM vazio, e-mail inválido, CPF inválido, login duplicado e senha curta retornam erros
+        mockMvc.perform(post("/usuario/dados")
+                        .session(sessaoMed)
+                        .with(csrf())
+                        .param("nome", "A")
+                        .param("cpf", "123")
+                        .param("email", "invalido")
+                        .param("telefone", "99")
+                        .param("crm", "")
+                        .param("login", "davi")
+                        .param("novaSenha", "12"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("usuario/dados"))
+                .andExpect(model().hasErrors())
+                .andExpect(model().attributeHasFieldErrors("perfilForm",
+                        "nome", "cpf", "email", "telefone", "crm", "login", "novaSenha"));
+
+        mockMvc.perform(post("/usuario/dados")
+                        .session(sessaoMed)
+                        .with(csrf())
+                        .param("nome", "Dr. Medico Atualizado")
+                        .param("cpf", "20230340455")
+                        .param("email", "med.novo@medicina.com")
+                        .param("telefone", "63991119992")
+                        .param("crm", "778899")
+                        .param("login", "medperfil.novo")
+                        .param("novaSenha", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/usuario/dados"));
+
+        mockMvc.perform(get("/medicos/meu-historico").session(sessaoMed))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/medicos/historico/" + med.getId()));
+
+        mockMvc.perform(formLogin("/login").user("medperfil.novo").password("123"))
+                .andExpect(authenticated().withUsername("medperfil.novo").withRoles("MEDICO"));
+
+        // 3. SECRETARIA edita próprio perfil (dados de PessoaFisica + login + senha)
+        var loginSec = mockMvc.perform(formLogin("/login").user("secperfil").password("123"))
+                .andExpect(authenticated().withUsername("secperfil"))
+                .andReturn();
+        MockHttpSession sessaoSec = (MockHttpSession) loginSec.getRequest().getSession(false);
+
+        mockMvc.perform(get("/usuario/dados").session(sessaoSec))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Editar Meu Perfil")))
+                .andExpect(content().string(not(containsString("name=\"convenio\""))))
+                .andExpect(content().string(not(containsString("name=\"crm\""))));
+
+        mockMvc.perform(post("/usuario/dados")
+                        .session(sessaoSec)
+                        .with(csrf())
+                        .param("nome", "Secretaria Perfil Editada")
+                        .param("cpf", "30340450566")
+                        .param("email", "sec.nova@consultoriovida.com.br")
+                        .param("telefone", "63991119993")
+                        .param("login", "secperfil.novo")
+                        .param("novaSenha", "sec999"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/usuario/dados"));
+
+        mockMvc.perform(get("/usuario/dados").session(sessaoSec))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("secperfil.novo")))
+                .andExpect(content().string(containsString("sec.nova@consultoriovida.com.br")));
+
+        mockMvc.perform(formLogin("/login").user("secperfil.novo").password("sec999"))
+                .andExpect(authenticated().withUsername("secperfil.novo").withRoles("SECRETARIA"));
+
+        // 4. Matriz de isolamento contra edição de terceiros e comportamento do ADMIN
+        for (var auth : java.util.List.of(user("davi").roles("PACIENTE"), user("laura").roles("MEDICO"))) {
+            mockMvc.perform(get("/pacientes/edit/3").with(auth)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/pacientes/update").with(auth).with(csrf())).andExpect(status().isForbidden());
+            mockMvc.perform(get("/medicos/edit/1").with(auth)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/medicos/update").with(auth).with(csrf())).andExpect(status().isForbidden());
+            mockMvc.perform(get("/secretarias/edit/" + sec.getId()).with(auth)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/secretarias/update").with(auth).with(csrf())).andExpect(status().isForbidden());
+        }
+
+        // SECRETARIA edita paciente e médico, mas recebe 403 tentando editar outra secretária
+        mockMvc.perform(get("/pacientes/edit/" + pac.getId()).session(sessaoSec)).andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/edit/" + med.getId()).session(sessaoSec)).andExpect(status().isOk());
+        mockMvc.perform(get("/secretarias/edit/6").session(sessaoSec)).andExpect(status().isForbidden());
+
+        // ADMIN visualiza seus dados sem formulário pessoal e recebe 403 no POST /usuario/dados
+        mockMvc.perform(get("/usuario/dados").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Editar Meu Perfil"))));
+        mockMvc.perform(post("/usuario/dados").with(user("admin").roles("ADMIN")).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
 }
