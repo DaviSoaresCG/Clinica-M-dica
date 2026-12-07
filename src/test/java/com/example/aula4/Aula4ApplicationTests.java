@@ -335,6 +335,7 @@ class Aula4ApplicationTests {
     @Test
     void testCadastroPacienteCriaUsuarioComPerfilPacienteEAutenticaNoBanco() throws Exception {
         mockMvc.perform(post("/pacientes/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Ana Paula")
                         .param("cpf", "55566677788")
@@ -361,6 +362,7 @@ class Aula4ApplicationTests {
     @Test
     void testCadastroPacienteComLoginDuplicadoRejeita() throws Exception {
         mockMvc.perform(post("/pacientes/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Outro Usuario")
                         .param("cpf", "12312312312")
@@ -377,7 +379,7 @@ class Aula4ApplicationTests {
     @Test
     void testCadastroMedicoCriaUsuarioComPerfilMedicoEAutenticaNoBanco() throws Exception {
         mockMvc.perform(post("/medicos/save")
-                        .with(user("admin").roles("ADMIN"))
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Dra. Helena Souza")
                         .param("crm", "445566")
@@ -419,6 +421,7 @@ class Aula4ApplicationTests {
 
         // Agora altera a senha na edição de outro paciente
         mockMvc.perform(post("/pacientes/save")
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Lucas Mendes")
                         .param("cpf", "44433322211")
@@ -480,6 +483,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testPacientesForm() throws Exception {
         mockMvc.perform(get("/pacientes/form"))
                 .andExpect(status().isOk())
@@ -503,7 +507,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = "ADMIN")
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testMedicosForm() throws Exception {
         mockMvc.perform(get("/medicos/form"))
                 .andExpect(status().isOk())
@@ -535,6 +539,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testPacienteSaveInvalido() throws Exception {
         mockMvc.perform(post("/pacientes/save")
                         .with(csrf())
@@ -552,6 +557,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testPacienteSaveValido() throws Exception {
         mockMvc.perform(post("/pacientes/save")
                         .with(csrf())
@@ -568,7 +574,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = "ADMIN")
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testMedicoSaveInvalido() throws Exception {
         mockMvc.perform(post("/medicos/save")
                         .with(csrf())
@@ -587,7 +593,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles = "ADMIN")
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testMedicoSaveValido() throws Exception {
         mockMvc.perform(post("/medicos/save")
                         .with(csrf())
@@ -669,6 +675,7 @@ class Aula4ApplicationTests {
     }
 
     @Test
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
     void testPacienteNomeMuitoLongo() throws Exception {
         String nomeLongo = "A".repeat(101);
         mockMvc.perform(post("/pacientes/save")
@@ -1352,7 +1359,7 @@ class Aula4ApplicationTests {
     void testFichaPacienteConsolidadaPorGestaoEPacienteE404() throws Exception {
         // Cadastra paciente dedicado (sem convênio -> exibe "Particular")
         mockMvc.perform(post("/pacientes/save")
-                        .with(user("admin").roles("ADMIN"))
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Lucas Ficha")
                         .param("cpf", "55566677788")
@@ -1471,7 +1478,7 @@ class Aula4ApplicationTests {
     void testFichaPacienteIsolamentoEstritoDeAgregadosParaMedico() throws Exception {
         // Cria paciente compartilhado entre Dra. Laura (id=1) e Dr. Carlos (id=2)
         mockMvc.perform(post("/pacientes/save")
-                        .with(user("admin").roles("ADMIN"))
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Fernanda Compartilhada")
                         .param("cpf", "66677788899")
@@ -1548,7 +1555,7 @@ class Aula4ApplicationTests {
     void testFichaMedicoConsolidadaE404ENavegacao() throws Exception {
         // Cadastra médico dedicado
         mockMvc.perform(post("/medicos/save")
-                        .with(user("admin").roles("ADMIN"))
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Dr. Roberto Ficha")
                         .param("cpf", "77788899900")
@@ -1691,7 +1698,7 @@ class Aula4ApplicationTests {
     @Test
     void testFichasEstadosVaziosPacienteEMedico() throws Exception {
         mockMvc.perform(post("/pacientes/save")
-                        .with(user("admin").roles("ADMIN"))
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Paciente Sem Historico")
                         .param("cpf", "88899900011")
@@ -1713,7 +1720,7 @@ class Aula4ApplicationTests {
                 .andExpect(content().string(containsString("Nenhuma consulta registrada para este paciente até o momento.")));
 
         mockMvc.perform(post("/medicos/save")
-                        .with(user("admin").roles("ADMIN"))
+                        .with(user("secretaria").roles("SECRETARIA"))
                         .with(csrf())
                         .param("nome", "Dra. Sem Historico")
                         .param("cpf", "99900011122")
@@ -1733,5 +1740,65 @@ class Aula4ApplicationTests {
                 .andExpect(content().string(containsString("R$ 250.00")))
                 .andExpect(content().string(containsString("Nenhum agendamento pendente para este médico no momento.")))
                 .andExpect(content().string(containsString("Nenhuma consulta registrada para este médico até o momento.")));
+    }
+
+    // --- TESTES DA ISSUE #10: CADASTRO DE PACIENTES E MÉDICOS RESTRITO A SECRETARIA ---
+
+    @Test
+    void testCadastroPacienteEMedicoRestritoApenasSecretaria() throws Exception {
+        // Tela de login não exibe mais auto-cadastro de paciente
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Cadastrar novo paciente"))))
+                .andExpect(content().string(not(containsString("/pacientes/form"))));
+
+        // Anônimo é redirecionado para login em /pacientes/form, /pacientes/save, /medicos/form, /medicos/save
+        mockMvc.perform(get("/pacientes/form").accept(MediaType.TEXT_HTML))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        mockMvc.perform(post("/pacientes/save").accept(MediaType.TEXT_HTML).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        mockMvc.perform(get("/medicos/form").accept(MediaType.TEXT_HTML))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        mockMvc.perform(post("/medicos/save").accept(MediaType.TEXT_HTML).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+        // ADMIN, MEDICO e PACIENTE recebem 403 em /pacientes/form, /pacientes/save, /medicos/form e /medicos/save
+        for (var auth : java.util.List.of(
+                user("admin").roles("ADMIN"),
+                user("laura").roles("MEDICO"),
+                user("davi").roles("PACIENTE"))) {
+            mockMvc.perform(get("/pacientes/form").with(auth)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/pacientes/save").with(auth).with(csrf())).andExpect(status().isForbidden());
+            mockMvc.perform(get("/medicos/form").with(auth)).andExpect(status().isForbidden());
+            mockMvc.perform(post("/medicos/save").with(auth).with(csrf())).andExpect(status().isForbidden());
+        }
+
+        // ADMIN não vê botões/menu "Novo Paciente" nem "Novo Médico", mas continua editando existentes
+        mockMvc.perform(get("/pacientes/list").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Novo Paciente"))));
+        mockMvc.perform(get("/medicos/list").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Novo Médico"))));
+        mockMvc.perform(get("/pacientes/edit/3").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/edit/1").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk());
+
+        // SECRETARIA vê botões e acessa ambos os formulários de cadastro
+        mockMvc.perform(get("/pacientes/list").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Novo Paciente")));
+        mockMvc.perform(get("/medicos/list").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Novo Médico")));
+        mockMvc.perform(get("/pacientes/form").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/medicos/form").with(user("secretaria").roles("SECRETARIA")))
+                .andExpect(status().isOk());
     }
 }

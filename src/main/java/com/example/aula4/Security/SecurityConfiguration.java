@@ -2,7 +2,6 @@ package com.example.aula4.Security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -20,8 +19,7 @@ public class SecurityConfiguration {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
-                        .requestMatchers("/pacientes/form").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/pacientes/save").permitAll()
+                        .requestMatchers("/pacientes/form", "/pacientes/save").hasRole("SECRETARIA")
                         .requestMatchers("/pacientes/remove/**").hasRole("ADMIN")
                         .requestMatchers(
                                 "/pacientes/list",
@@ -30,11 +28,10 @@ public class SecurityConfiguration {
                         ).hasAnyRole("ADMIN", "SECRETARIA")
                         .requestMatchers("/pacientes/historico/**", "/pacientes/meu-historico").authenticated()
                         .requestMatchers("/valores/**").hasAnyRole("ADMIN", "SECRETARIA")
+                        .requestMatchers("/medicos/form", "/medicos/save").hasRole("SECRETARIA")
                         .requestMatchers("/medicos/remove/**").hasRole("ADMIN")
                         .requestMatchers(
                                 "/medicos/list",
-                                "/medicos/form",
-                                "/medicos/save",
                                 "/medicos/edit/**",
                                 "/medicos/update"
                         ).hasAnyRole("ADMIN", "SECRETARIA")

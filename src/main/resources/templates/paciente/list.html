@@ -20,7 +20,7 @@
             </h2>
             <p class="text-muted small mb-0">Gerencie o cadastro de pacientes da clínica</p>
         </div>
-        <a th:href="@{/pacientes/form}" class="btn btn-primary shadow-sm">
+        <a sec:authorize="hasRole('SECRETARIA')" th:href="@{/pacientes/form}" class="btn btn-primary shadow-sm">
             <i class="bi bi-person-plus-fill me-1"></i> Novo Paciente
         </a>
     </div>
